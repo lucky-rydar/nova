@@ -25,6 +25,8 @@ namespace LandPlots
     void PlotMgr::LoadConfig()
     {
         _enabled = sConfigMgr->GetOption<bool>("LandPlots.Enable", true);
+        _announce = sConfigMgr->GetOption<bool>("LandPlots.Announce", true);
+        _beamSpell = sConfigMgr->GetOption<uint32>("LandPlots.Boundary.BeamSpell", 40227);
 
         uint32 const defaultPrice = sConfigMgr->GetOption<uint32>("LandPlots.Price.Default", 1000000);
         for (auto& [id, plot] : _plots)
@@ -61,6 +63,16 @@ namespace LandPlots
             } while (result->NextRow());
         }
 
+        _beacons.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT guid, next_guid FROM land_plot_beacon"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                _beacons[fields[0].Get<uint32>()] = fields[1].Get<uint32>();
+            } while (result->NextRow());
+        }
+
         LoadConfig();
         LOG_INFO("server.loading", ">> mod-land-plots: loaded {} plots", _plots.size());
     }
@@ -69,6 +81,12 @@ namespace LandPlots
     {
         auto const itr = _plots.find(id);
         return itr != _plots.end() ? &itr->second : nullptr;
+    }
+
+    uint32 PlotMgr::GetNextBeacon(uint32 spawnId) const
+    {
+        auto const itr = _beacons.find(spawnId);
+        return itr != _beacons.end() ? itr->second : 0;
     }
 
     Polygon PlotMgr::GetPolygon(Plot const& plot) const

@@ -6,6 +6,19 @@
 
 LandPlots.Enable = 1
 
+#    LandPlots.Announce
+#        Tells a player on screen and in chat when they enter or leave a plot.
+#        Default: 1
+
+LandPlots.Announce = 1
+
+#    LandPlots.Boundary.BeamSpell
+#        Spell whose beam effect draws the plot boundary in the world. 0 turns it off.
+#        Examples: 40227 (green), 40225 (blue), 40228 (red), 40193 (white).
+#        Default: 40227
+
+LandPlots.Boundary.BeamSpell = 40227
+
 #    LandPlots.Price.Default
 #        Price of a plot in copper (1 gold = 10000).
 #        Default: 1000000 (100 gold)

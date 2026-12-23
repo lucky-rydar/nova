@@ -19,21 +19,24 @@ ZONE_SORT = 12                  # quest log header: Elwynn Forest
 # Coordinates are world X/Y (X grows to the north, Y grows to the west).
 PLOTS = [
     {"id": 1, "name": "Stormwind Road Plot",
-     "corners": [(-9290, 210), (-9230, 210), (-9230, 270), (-9290, 270)],
-     "sign": (-9238, 215)},
+     "corners": [(-9465, 165), (-9305, 175), (-9330, 320), (-9440, 320)],
+     "sign": (-9312, 182)},
     {"id": 2, "name": "North Meadow Plot",
-     "corners": [(-9270, 280), (-9215, 285), (-9210, 335), (-9260, 345)],
-     "sign": (-9216, 289)},
+     "corners": [(-9450, 335), (-9300, 335), (-9300, 415), (-9375, 415), (-9375, 495), (-9450, 495)],
+     "sign": (-9306, 341)},
 ]
-REGISTRY_NPC = (-9236, 200)
+REGISTRY_NPC = (-9303, 158)
+BEACON_SPACING = 20             # yards between boundary beacons
 
 NPC_REGISTRY = 900000
 NPC_DUMMY = 900001              # never spawned; the objective of every map quest
+NPC_BEACON = 900002             # invisible; chained by beams along the boundary
 GO_FLAG = 900000
 GO_SIGN_BASE = 900100
 QUEST_BASE = 29999              # preview quest of plot N is QUEST_BASE + N
 # Stock spawns reach about 5.7M, so stay above them. GUIDs are limited to 24 bits.
 SPAWN_GUID_BASE = 6000000
+BEACON_GUID_BASE = SPAWN_GUID_BASE + 100
 
 
 class Terrain:
@@ -73,6 +76,14 @@ class Terrain:
                 + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b)
 
 
+def boundary(corners):
+    """Every corner plus evenly spaced points along each edge."""
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        steps = max(1, round(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 / BEACON_SPACING))
+        for i in range(steps):
+            yield round(x1 + (x2 - x1) * i / steps, 1), round(y1 + (y2 - y1) * i / steps, 1)
+
+
 def quote(text):
     return "'" + text.replace("\\", "\\\\").replace("'", "''") + "'"
 
@@ -94,6 +105,12 @@ def generate(terrain):
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 """]
 
+    out.append("""CREATE TABLE IF NOT EXISTS `land_plot_beacon` (
+  `guid` INT UNSIGNED NOT NULL COMMENT 'creature.guid of a boundary beacon',
+  `next_guid` INT UNSIGNED NOT NULL COMMENT 'beacon its beam points at',
+  PRIMARY KEY (`guid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+""")
     out.append("DELETE FROM `land_plot`;\n")
     out.append(insert("land_plot", ["id", "name", "map", "quest_id", "poi_id"],
                       [(p["id"], p["name"], MAP_ID, QUEST_BASE + p["id"], 0) for p in PLOTS]))
@@ -129,11 +146,16 @@ def generate(terrain):
 
     creatures = [(NPC_REGISTRY, "Land Registry Clerk", "Land Registry", 60, 60, 35, 1, 1, 2, 2, "npc_land_registry")]
     creatures.append((NPC_DUMMY, "Land Map Marker", "", 1, 1, 35, 0, 1, 2, 0, ""))
+    # unit_flags: not attackable | not selectable
+    creatures.append((NPC_BEACON, "Plot Beacon", "", 1, 1, 35, 0, 1, 0x02000002, 0, "npc_land_beacon"))
     out.append("\nDELETE FROM `creature_template` WHERE `entry` BETWEEN 900000 AND 900099;\n")
     out.append(insert("creature_template", ["entry", "name", "subname", "minlevel", "maxlevel", "faction", "npcflag",
                                             "unit_class", "unit_flags", "flags_extra", "ScriptName"], creatures))
     # Borrow the look of a Stormwind auctioneer.
     out.append("DELETE FROM `creature_template_model` WHERE `CreatureID` BETWEEN 900000 AND 900099;\n")
+    # 11686 is the stock invisible model.
+    out.append("INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`) "
+               f"VALUES ({NPC_BEACON}, 0, 11686, 1, 1);\n")
     for entry in (NPC_REGISTRY, NPC_DUMMY):
         out.append("INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`) "
                    f"SELECT {entry}, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;\n")
@@ -158,6 +180,21 @@ def generate(terrain):
                f"AND `id` = {NPC_REGISTRY};\n")
     out.append(insert("creature", ["guid", "id", "map", "position_x", "position_y", "position_z", "orientation", "spawntimesecs"],
                       [(SPAWN_GUID_BASE, NPC_REGISTRY, MAP_ID, x, y, round(terrain.height(x, y) + 0.1, 2), 0, 120)]))
+
+    positions, links = [], []
+    for plot in PLOTS:
+        ring = list(boundary(plot["corners"]))
+        first = BEACON_GUID_BASE + len(positions)
+        for n, position in enumerate(ring):
+            links.append((first + n, first + (n + 1) % len(ring)))
+            positions.append(position)
+    out.append(f"DELETE FROM `creature` WHERE `guid` BETWEEN {BEACON_GUID_BASE} AND {BEACON_GUID_BASE + 899} "
+               f"AND `id` = {NPC_BEACON};\n")
+    out.append(insert("creature", ["guid", "id", "map", "position_x", "position_y", "position_z", "orientation", "spawntimesecs"],
+                      [(BEACON_GUID_BASE + n, NPC_BEACON, MAP_ID, x, y, round(terrain.height(x, y) + 0.2, 2), 0, 120)
+                       for n, (x, y) in enumerate(positions)]))
+    out.append("DELETE FROM `land_plot_beacon`;\n")
+    out.append(insert("land_plot_beacon", ["guid", "next_guid"], links))
 
     out.append("\nDELETE FROM `npc_text` WHERE `ID` IN (900000, 900001);\n")
     out.append(insert("npc_text", ["ID", "text0_0", "text0_1", "Probability0"], [

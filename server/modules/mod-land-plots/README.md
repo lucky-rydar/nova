@@ -33,6 +33,8 @@ in the same folder, edit it, then run `.reload config`.
 | Option | Default | Meaning |
 |---|---|---|
 | `LandPlots.Enable` | 1 | Registry menu, signs and previews |
+| `LandPlots.Announce` | 1 | Message when entering or leaving a plot |
+| `LandPlots.Boundary.BeamSpell` | 40227 | Beam effect of the boundary line, 0 disables |
 | `LandPlots.Price.Default` | 1000000 | Plot price in copper (100 gold) |
 | `LandPlots.Price.<id>` | unset | Price of one plot |
 
@@ -40,7 +42,8 @@ in the same folder, edit it, then run `.reload config`.
 
 - **Land Registry Clerk** (by the road from Stormwind to Goldshire): marks a plot on your map.
 - **Plot sign**: shows the price and marks that plot.
-- Flags stand on the plot corners.
+- A beam runs along the plot boundary, with flags on the corners.
+- A message appears when you enter or leave a plot.
 
 | Command | Effect |
 |---|---|

@@ -5,6 +5,7 @@
 #include "LandPolygon.h"
 #include <map>
 #include <string>
+#include <unordered_map>
 
 class Player;
 
@@ -29,6 +30,10 @@ namespace LandPlots
         void LoadPlots();
 
         [[nodiscard]] bool IsEnabled() const { return _enabled; }
+        [[nodiscard]] bool IsAnnounceEnabled() const { return _announce; }
+        [[nodiscard]] uint32 GetBeamSpell() const { return _enabled ? _beamSpell : 0; }
+        // Spawn id of the beacon a boundary beacon points its beam at, or 0.
+        [[nodiscard]] uint32 GetNextBeacon(uint32 spawnId) const;
         [[nodiscard]] std::map<uint32, Plot> const& GetPlots() const { return _plots; }
         [[nodiscard]] Plot const* GetPlot(uint32 id) const;
         [[nodiscard]] Plot const* FindPlotAt(uint32 mapId, float x, float y) const;
@@ -39,6 +44,9 @@ namespace LandPlots
 
     private:
         bool _enabled = true;
+        bool _announce = true;
+        uint32 _beamSpell = 0;
+        std::unordered_map<uint32, uint32> _beacons;
         std::map<uint32, Plot> _plots;
     };
 
