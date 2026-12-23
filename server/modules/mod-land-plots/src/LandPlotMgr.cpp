@@ -28,7 +28,7 @@ namespace LandPlots
 
         uint32 const defaultPrice = sConfigMgr->GetOption<uint32>("LandPlots.Price.Default", 1000000);
         for (auto& [id, plot] : _plots)
-            {
+        {
             std::string const key = Acore::StringFormat("LandPlots.Price.{}", id);
             plot.price = sConfigMgr->GetOption<uint32>(key, defaultPrice, false);
         }
