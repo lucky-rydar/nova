@@ -34,7 +34,8 @@ GO_SIGN_BASE = 900100
 QUEST_BASE = 29999              # preview quest of plot N is QUEST_BASE + N
 QUEST_TEST_SAME = 30002
 QUEST_TEST_SPLIT = 30003
-SPAWN_GUID_BASE = 5000000
+# Stock spawns reach about 5.7M, so stay above them. GUIDs are limited to 24 bits.
+SPAWN_GUID_BASE = 6000000
 EXPLORE_OBJECTIVE = 16          # ObjectiveIndex used by stock exploration quests
 
 
@@ -155,14 +156,16 @@ def generate(terrain):
     for plot in PLOTS:
         spawns += [(GO_FLAG, x, y) for x, y in plot["corners"]]
         spawns.append((GO_SIGN_BASE + plot["id"], *plot["sign"]))
-    out.append(f"DELETE FROM `gameobject` WHERE `guid` BETWEEN {SPAWN_GUID_BASE} AND {SPAWN_GUID_BASE + 999};\n")
+    out.append(f"DELETE FROM `gameobject` WHERE `guid` BETWEEN {SPAWN_GUID_BASE} AND {SPAWN_GUID_BASE + 999} "
+               "AND `id` BETWEEN 900000 AND 900199;\n")
     out.append(insert("gameobject", ["guid", "id", "map", "position_x", "position_y", "position_z", "rotation3", "spawntimesecs"],
                       [(SPAWN_GUID_BASE + n, entry, MAP_ID, x, y, round(terrain.height(x, y), 2), 1, 120)
                        for n, (entry, x, y) in enumerate(spawns)]))
 
     x, y = REGISTRY_NPC
-    out.append(f"DELETE FROM `creature` WHERE `guid` BETWEEN {SPAWN_GUID_BASE} AND {SPAWN_GUID_BASE + 999};\n")
-    out.append(insert("creature", ["guid", "id1", "map", "position_x", "position_y", "position_z", "orientation", "spawntimesecs"],
+    out.append(f"DELETE FROM `creature` WHERE `guid` BETWEEN {SPAWN_GUID_BASE} AND {SPAWN_GUID_BASE + 999} "
+               f"AND `id` = {NPC_REGISTRY};\n")
+    out.append(insert("creature", ["guid", "id", "map", "position_x", "position_y", "position_z", "orientation", "spawntimesecs"],
                       [(SPAWN_GUID_BASE, NPC_REGISTRY, MAP_ID, x, y, round(terrain.height(x, y) + 0.1, 2), 0, 120)]))
 
     out.append("\nDELETE FROM `npc_text` WHERE `ID` IN (900000, 900001);\n")

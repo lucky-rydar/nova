@@ -75,21 +75,21 @@ INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`,
 (900000, 5, 7953, 'Plot Boundary', 1.5, ''),
 (900101, 10, 6134, 'For Sale: Stormwind Road Plot', 1, 'go_land_plot_sign'),
 (900102, 10, 6134, 'For Sale: North Meadow Plot', 1, 'go_land_plot_sign');
-DELETE FROM `gameobject` WHERE `guid` BETWEEN 5000000 AND 5000999;
+DELETE FROM `gameobject` WHERE `guid` BETWEEN 6000000 AND 6000999 AND `id` BETWEEN 900000 AND 900199;
 INSERT INTO `gameobject` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `rotation3`, `spawntimesecs`) VALUES
-(5000000, 900000, 0, -9290, 210, 67.39, 1, 120),
-(5000001, 900000, 0, -9230, 210, 70.0, 1, 120),
-(5000002, 900000, 0, -9230, 270, 72.83, 1, 120),
-(5000003, 900000, 0, -9290, 270, 69.22, 1, 120),
-(5000004, 900101, 0, -9238, 215, 71.92, 1, 120),
-(5000005, 900000, 0, -9270, 280, 70.71, 1, 120),
-(5000006, 900000, 0, -9215, 285, 73.45, 1, 120),
-(5000007, 900000, 0, -9210, 335, 72.72, 1, 120),
-(5000008, 900000, 0, -9260, 345, 75.6, 1, 120),
-(5000009, 900102, 0, -9216, 289, 73.48, 1, 120);
-DELETE FROM `creature` WHERE `guid` BETWEEN 5000000 AND 5000999;
-INSERT INTO `creature` (`guid`, `id1`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`) VALUES
-(5000000, 900000, 0, -9236, 200, 69.01, 0, 120);
+(6000000, 900000, 0, -9290, 210, 67.39, 1, 120),
+(6000001, 900000, 0, -9230, 210, 70.0, 1, 120),
+(6000002, 900000, 0, -9230, 270, 72.83, 1, 120),
+(6000003, 900000, 0, -9290, 270, 69.22, 1, 120),
+(6000004, 900101, 0, -9238, 215, 71.92, 1, 120),
+(6000005, 900000, 0, -9270, 280, 70.71, 1, 120),
+(6000006, 900000, 0, -9215, 285, 73.45, 1, 120),
+(6000007, 900000, 0, -9210, 335, 72.72, 1, 120),
+(6000008, 900000, 0, -9260, 345, 75.6, 1, 120),
+(6000009, 900102, 0, -9216, 289, 73.48, 1, 120);
+DELETE FROM `creature` WHERE `guid` BETWEEN 6000000 AND 6000999 AND `id` = 900000;
+INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`) VALUES
+(6000000, 900000, 0, -9236, 200, 69.01, 0, 120);
 
 DELETE FROM `npc_text` WHERE `ID` IN (900000, 900001);
 INSERT INTO `npc_text` (`ID`, `text0_0`, `text0_1`, `Probability0`) VALUES
