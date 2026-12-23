@@ -55,6 +55,15 @@ Each plot has a quest that can never be completed. Its `quest_poi_points` rows
 are the polygon the client draws, and the server reads the same rows to decide
 whether a position is inside the plot.
 
+Checked with a real 3.3.5a client:
+
+- The area is drawn only if the quest has a countable objective and the POI's
+  `ObjectiveIndex` points at it. An `AreaDescription` line with index 16 is not enough.
+- Several polygons of one quest are drawn at the same time.
+- Concave shapes are correct; corners are slightly rounded.
+- Only the quest selected on the world map is filled, and nothing shows on the minimap.
+- A 60x60 yard plot is only a few pixels wide on a zone map.
+
 Limits of the technique:
 
 - The area is visible only while the quest is in the log (25 quests at most).

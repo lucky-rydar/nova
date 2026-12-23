@@ -13,26 +13,18 @@ INSERT INTO `land_plot` (`id`, `name`, `map`, `quest_id`, `poi_id`) VALUES
 (2, 'North Meadow Plot', 0, 30001, 0);
 
 DELETE FROM `quest_template` WHERE `ID` BETWEEN 30000 AND 30099;
-INSERT INTO `quest_template` (`ID`, `QuestType`, `QuestLevel`, `MinLevel`, `QuestSortID`, `Flags`, `AllowableRaces`, `LogTitle`, `LogDescription`, `QuestDescription`, `AreaDescription`, `QuestCompletionLog`, `RequiredNpcOrGo1`, `RequiredNpcOrGo2`, `RequiredNpcOrGoCount1`, `RequiredNpcOrGoCount2`, `ObjectiveText1`, `ObjectiveText2`) VALUES
-(30000, 2, 1, 1, 12, 0, 0, 'Land Map: Stormwind Road Plot', 'View this land on your world map.', 'This is a land registry map, not a real quest. Abandon it when you are done looking.', 'Land marked on your map', '', 0, 0, 0, 0, '', ''),
-(30001, 2, 1, 1, 12, 0, 0, 'Land Map: North Meadow Plot', 'View this land on your world map.', 'This is a land registry map, not a real quest. Abandon it when you are done looking.', 'Land marked on your map', '', 0, 0, 0, 0, '', ''),
-(30002, 2, 1, 1, 12, 0, 0, 'Land Map Test: One Objective', 'View this land on your world map.', 'This is a land registry map, not a real quest. Abandon it when you are done looking.', 'Land marked on your map', '', 0, 0, 0, 0, '', ''),
-(30003, 2, 1, 1, 12, 0, 0, 'Land Map Test: Two Objectives', 'View this land on your world map.', 'This is a land registry map, not a real quest. Abandon it when you are done looking.', '', '', 900001, 900002, 1, 1, 'First area', 'Second area');
+INSERT INTO `quest_template` (`ID`, `QuestType`, `QuestLevel`, `MinLevel`, `QuestSortID`, `Flags`, `AllowableRaces`, `LogTitle`, `LogDescription`, `QuestDescription`, `AreaDescription`, `QuestCompletionLog`, `RequiredNpcOrGo1`, `RequiredNpcOrGoCount1`, `ObjectiveText1`) VALUES
+(30000, 2, 1, 1, 12, 0, 0, 'Land Map: Stormwind Road Plot', 'View this land on your world map.', 'This is a land registry map, not a real quest. Abandon it when you are done looking.', '', '', 900001, 1, 'Plot marked on your map'),
+(30001, 2, 1, 1, 12, 0, 0, 'Land Map: North Meadow Plot', 'View this land on your world map.', 'This is a land registry map, not a real quest. Abandon it when you are done looking.', '', '', 900001, 1, 'Plot marked on your map');
 DELETE FROM `quest_template_addon` WHERE `ID` BETWEEN 30000 AND 30099;
 INSERT INTO `quest_template_addon` (`ID`, `SpecialFlags`) VALUES
 (30000, 2),
-(30001, 2),
-(30002, 2),
-(30003, 2);
+(30001, 2);
 
 DELETE FROM `quest_poi` WHERE `QuestID` BETWEEN 30000 AND 30099;
 INSERT INTO `quest_poi` (`QuestID`, `id`, `ObjectiveIndex`, `MapID`, `WorldMapAreaId`, `Floor`, `Priority`, `Flags`) VALUES
-(30000, 0, 16, 0, 30, 0, 0, 1),
-(30001, 0, 16, 0, 30, 0, 0, 1),
-(30002, 0, 16, 0, 30, 0, 0, 1),
-(30002, 1, 16, 0, 30, 0, 0, 1),
-(30003, 0, 0, 0, 30, 0, 0, 1),
-(30003, 1, 1, 0, 30, 0, 0, 1);
+(30000, 0, 0, 0, 30, 0, 0, 1),
+(30001, 0, 0, 0, 30, 0, 0, 1);
 DELETE FROM `quest_poi_points` WHERE `QuestID` BETWEEN 30000 AND 30099;
 INSERT INTO `quest_poi_points` (`QuestID`, `Idx1`, `Idx2`, `X`, `Y`) VALUES
 (30000, 0, 0, -9290, 210),
@@ -42,33 +34,15 @@ INSERT INTO `quest_poi_points` (`QuestID`, `Idx1`, `Idx2`, `X`, `Y`) VALUES
 (30001, 0, 0, -9270, 280),
 (30001, 0, 1, -9215, 285),
 (30001, 0, 2, -9210, 335),
-(30001, 0, 3, -9260, 345),
-(30002, 0, 0, -9290, 210),
-(30002, 0, 1, -9230, 210),
-(30002, 0, 2, -9230, 270),
-(30002, 0, 3, -9290, 270),
-(30002, 1, 0, -9270, 280),
-(30002, 1, 1, -9215, 285),
-(30002, 1, 2, -9210, 335),
-(30002, 1, 3, -9260, 345),
-(30003, 0, 0, -9290, 210),
-(30003, 0, 1, -9230, 210),
-(30003, 0, 2, -9230, 270),
-(30003, 0, 3, -9290, 270),
-(30003, 1, 0, -9270, 280),
-(30003, 1, 1, -9215, 285),
-(30003, 1, 2, -9210, 335),
-(30003, 1, 3, -9260, 345);
+(30001, 0, 3, -9260, 345);
 
 DELETE FROM `creature_template` WHERE `entry` BETWEEN 900000 AND 900099;
 INSERT INTO `creature_template` (`entry`, `name`, `subname`, `minlevel`, `maxlevel`, `faction`, `npcflag`, `unit_class`, `unit_flags`, `flags_extra`, `ScriptName`) VALUES
 (900000, 'Land Registry Clerk', 'Land Registry', 60, 60, 35, 1, 1, 2, 2, 'npc_land_registry'),
-(900001, 'Land Map Marker 1', '', 1, 1, 35, 0, 1, 2, 0, ''),
-(900002, 'Land Map Marker 2', '', 1, 1, 35, 0, 1, 2, 0, '');
+(900001, 'Land Map Marker', '', 1, 1, 35, 0, 1, 2, 0, '');
 DELETE FROM `creature_template_model` WHERE `CreatureID` BETWEEN 900000 AND 900099;
 INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`) SELECT 900000, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;
 INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`) SELECT 900001, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;
-INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`) SELECT 900002, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;
 
 DELETE FROM `gameobject_template` WHERE `entry` BETWEEN 900000 AND 900199;
 INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `ScriptName`) VALUES

@@ -28,15 +28,12 @@ PLOTS = [
 REGISTRY_NPC = (-9236, 200)
 
 NPC_REGISTRY = 900000
-NPC_DUMMY = (900001, 900002)    # never spawned; objectives of the two-area test
+NPC_DUMMY = 900001              # never spawned; the objective of every map quest
 GO_FLAG = 900000
 GO_SIGN_BASE = 900100
 QUEST_BASE = 29999              # preview quest of plot N is QUEST_BASE + N
-QUEST_TEST_SAME = 30002
-QUEST_TEST_SPLIT = 30003
 # Stock spawns reach about 5.7M, so stay above them. GUIDs are limited to 24 bits.
 SPAWN_GUID_BASE = 6000000
-EXPLORE_OBJECTIVE = 16          # ObjectiveIndex used by stock exploration quests
 
 
 class Terrain:
@@ -101,49 +98,43 @@ def generate(terrain):
     out.append(insert("land_plot", ["id", "name", "map", "quest_id", "poi_id"],
                       [(p["id"], p["name"], MAP_ID, QUEST_BASE + p["id"], 0) for p in PLOTS]))
 
-    # quests: id, title, [(plot, objective index)]
-    quests = [(QUEST_BASE + p["id"], f"Land Map: {p['name']}", [(p, EXPLORE_OBJECTIVE)]) for p in PLOTS]
-    quests.append((QUEST_TEST_SAME, "Land Map Test: One Objective", [(p, EXPLORE_OBJECTIVE) for p in PLOTS]))
-    quests.append((QUEST_TEST_SPLIT, "Land Map Test: Two Objectives", [(p, i) for i, p in enumerate(PLOTS)]))
+    quests = [(QUEST_BASE + p["id"], f"Land Map: {p['name']}", p) for p in PLOTS]
 
     out.append("\nDELETE FROM `quest_template` WHERE `ID` BETWEEN 30000 AND 30099;\n")
     rows = []
-    for quest_id, title, areas in quests:
-        split = quest_id == QUEST_TEST_SPLIT
+    # The 3.3.5 client draws an area only for a quest with a countable objective,
+    # hence the kill requirement for a creature that is never spawned.
+    for quest_id, title, _ in quests:
         rows.append((quest_id, 2, 1, 1, ZONE_SORT, 0, 0, title,
                      "View this land on your world map.",
                      "This is a land registry map, not a real quest. Abandon it when you are done looking.",
-                     "" if split else "Land marked on your map", "",
-                     NPC_DUMMY[0] if split else 0, NPC_DUMMY[1] if split else 0, int(split), int(split),
-                     "First area" if split else "", "Second area" if split else ""))
+                     "", "", NPC_DUMMY, 1, "Plot marked on your map"))
     out.append(insert("quest_template",
                       ["ID", "QuestType", "QuestLevel", "MinLevel", "QuestSortID", "Flags", "AllowableRaces", "LogTitle",
                        "LogDescription", "QuestDescription", "AreaDescription", "QuestCompletionLog",
-                       "RequiredNpcOrGo1", "RequiredNpcOrGo2", "RequiredNpcOrGoCount1", "RequiredNpcOrGoCount2",
-                       "ObjectiveText1", "ObjectiveText2"], rows))
+                       "RequiredNpcOrGo1", "RequiredNpcOrGoCount1", "ObjectiveText1"], rows))
 
     # SpecialFlags 2 (exploration/event) keeps the quest from completing by itself.
     out.append("DELETE FROM `quest_template_addon` WHERE `ID` BETWEEN 30000 AND 30099;\n")
     out.append(insert("quest_template_addon", ["ID", "SpecialFlags"], [(q[0], 2) for q in quests]))
 
     pois, points = [], []
-    for quest_id, _, areas in quests:
-        for poi_id, (plot, objective) in enumerate(areas):
-            pois.append((quest_id, poi_id, objective, MAP_ID, WORLD_MAP_AREA_ID, 0, 0, 1))
-            points.extend((quest_id, poi_id, n, x, y) for n, (x, y) in enumerate(plot["corners"]))
+    for quest_id, _, plot in quests:
+        pois.append((quest_id, 0, 0, MAP_ID, WORLD_MAP_AREA_ID, 0, 0, 1))
+        points.extend((quest_id, 0, n, x, y) for n, (x, y) in enumerate(plot["corners"]))
     out.append("\nDELETE FROM `quest_poi` WHERE `QuestID` BETWEEN 30000 AND 30099;\n")
     out.append(insert("quest_poi", ["QuestID", "id", "ObjectiveIndex", "MapID", "WorldMapAreaId", "Floor", "Priority", "Flags"], pois))
     out.append("DELETE FROM `quest_poi_points` WHERE `QuestID` BETWEEN 30000 AND 30099;\n")
     out.append(insert("quest_poi_points", ["QuestID", "Idx1", "Idx2", "X", "Y"], points))
 
     creatures = [(NPC_REGISTRY, "Land Registry Clerk", "Land Registry", 60, 60, 35, 1, 1, 2, 2, "npc_land_registry")]
-    creatures += [(entry, f"Land Map Marker {i + 1}", "", 1, 1, 35, 0, 1, 2, 0, "") for i, entry in enumerate(NPC_DUMMY)]
+    creatures.append((NPC_DUMMY, "Land Map Marker", "", 1, 1, 35, 0, 1, 2, 0, ""))
     out.append("\nDELETE FROM `creature_template` WHERE `entry` BETWEEN 900000 AND 900099;\n")
     out.append(insert("creature_template", ["entry", "name", "subname", "minlevel", "maxlevel", "faction", "npcflag",
                                             "unit_class", "unit_flags", "flags_extra", "ScriptName"], creatures))
     # Borrow the look of a Stormwind auctioneer.
     out.append("DELETE FROM `creature_template_model` WHERE `CreatureID` BETWEEN 900000 AND 900099;\n")
-    for entry in (NPC_REGISTRY, *NPC_DUMMY):
+    for entry in (NPC_REGISTRY, NPC_DUMMY):
         out.append("INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`) "
                    f"SELECT {entry}, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;\n")
 

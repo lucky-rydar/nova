@@ -57,10 +57,6 @@ public:
                 AddGossipItemFor(player, GOSSIP_ICON_CHAT,
                     Acore::StringFormat("Show {} on my map ({})", plot.name, FormatMoney(plot.price)),
                     SENDER_SHOW, plot.questId);
-
-            // Prototype only: check how the client draws several areas in one quest.
-            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Test: two areas, same objective", SENDER_SHOW, 30002);
-            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Test: two areas, two objectives", SENDER_SHOW, 30003);
             AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Remove all land maps from my quest log", SENDER_HIDE, 0);
         }
 
