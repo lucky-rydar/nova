@@ -62,7 +62,8 @@ Checked with a real 3.3.5a client:
 - Several polygons of one quest are drawn at the same time.
 - Concave shapes are correct; corners are slightly rounded.
 - Only the quest selected on the world map is filled, and nothing shows on the minimap.
-- A 60x60 yard plot is only a few pixels wide on a zone map.
+- On a zone map (Elwynn) a 60x60 yard plot is hidden behind the quest number marker,
+  150x150 is visible around it, 250x250 is clearly readable.
 
 Limits of the technique:
 
