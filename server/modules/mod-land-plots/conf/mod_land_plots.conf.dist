@@ -1,0 +1,18 @@
+[worldserver]
+
+#    LandPlots.Enable
+#        Enables the land registry NPC menu, plot signs and plot previews.
+#        Default: 1
+
+LandPlots.Enable = 1
+
+#    LandPlots.Price.Default
+#        Price of a plot in copper (1 gold = 10000).
+#        Default: 1000000 (100 gold)
+
+LandPlots.Price.Default = 1000000
+
+#    LandPlots.Price.<plot id>
+#        Optional price override for one plot, in copper.
+#
+# LandPlots.Price.1 = 2500000

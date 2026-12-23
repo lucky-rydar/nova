@@ -1,0 +1,83 @@
+# mod-land-plots
+
+Land ownership and player trading for AzerothCore (WoW 3.3.5a). Server-side only:
+the client needs no patch and no add-on, just a realmlist pointing at the server.
+
+**Status: stage 1 (prototype).** Plots can be previewed on the world map and are
+marked in the world. Buying, vendors, fees and base building are not implemented.
+
+## Build and install (Docker)
+
+The module lives in `azerothcore-wotlk/modules/mod-land-plots`. From the core folder:
+
+```sh
+docker compose up -d --build
+```
+
+The first start imports the databases (including this module's SQL) and
+downloads the client data the server needs.
+
+Create an account in the server console:
+
+```sh
+docker attach ac-worldserver      # leave with Ctrl-P Ctrl-Q, not Ctrl-C
+account create NAME PASSWORD
+account set gmlevel NAME 3 -1
+```
+
+## Configuration
+
+Copy `env/dist/etc/modules/mod_land_plots.conf.dist` to `mod_land_plots.conf`
+in the same folder, edit it, then run `.reload config`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `LandPlots.Enable` | 1 | Registry menu, signs and previews |
+| `LandPlots.Price.Default` | 1000000 | Plot price in copper (100 gold) |
+| `LandPlots.Price.<id>` | unset | Price of one plot |
+
+## In game
+
+- **Land Registry Clerk** (by the road from Stormwind to Goldshire): marks a plot on your map.
+- **Plot sign**: shows the price and marks that plot.
+- Flags stand on the plot corners.
+
+| Command | Effect |
+|---|---|
+| `.plot list` | All plots and prices |
+| `.plot show <id>` | Adds the plot's map quest |
+| `.plot hide` | Removes all land map quests |
+| `.plot where` | Your position and the plot you stand in |
+
+## How the map highlight works
+
+Each plot has a quest that can never be completed. Its `quest_poi_points` rows
+are the polygon the client draws, and the server reads the same rows to decide
+whether a position is inside the plot.
+
+Limits of the technique:
+
+- The area is visible only while the quest is in the log (25 quests at most).
+- The colour cannot be changed.
+- The client caches quest data. After changing a polygon: `.reload quest_poi`,
+  close the game, delete the client's `Cache` folder.
+
+## Adding or moving plots
+
+Edit `PLOTS` in `tools/gen_world_sql.py`, then:
+
+```sh
+docker cp ac-client-data-init:/azerothcore/env/dist/data/maps /tmp/maps
+tools/gen_world_sql.py --maps /tmp/maps
+docker compose up -d --build
+```
+
+## Tests
+
+```sh
+tests/run.sh                                  # polygon geometry, no server needed
+python3 tools/smoke_client.py --selftest      # protocol math of the test client
+```
+
+`tools/smoke_client.py` is a headless 3.3.5a client for checking a local server
+(login, chat commands, quest POI, gossip). See `--help`.
