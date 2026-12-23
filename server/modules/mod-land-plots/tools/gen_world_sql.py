@@ -26,12 +26,14 @@ PLOTS = [
      "sign": (-9306, 341)},
 ]
 REGISTRY_NPC = (-9303, 158)
-BEACON_SPACING = 20             # yards between boundary beacons
+BEACON_SPACING = 8              # yards between boundary beacons; beams are straight, so keep short
+BEACON_Z_OFFSET = -1.8           # beacon height relative to the ground or water surface
+TICK_EVERY = 2                  # every Nth boundary beacon gets a tick pointing into the plot
+TICK_LENGTH = 4                 # yards
 
 NPC_REGISTRY = 900000
 NPC_DUMMY = 900001              # never spawned; the objective of every map quest
 NPC_BEACON = 900002             # invisible; chained by beams along the boundary
-GO_FLAG = 900000
 GO_SIGN_BASE = 900100
 QUEST_BASE = 29999              # preview quest of plot N is QUEST_BASE + N
 # Stock spawns reach about 5.7M, so stay above them. GUIDs are limited to 24 bits.
@@ -64,6 +66,40 @@ class Terrain:
             self.cache[gx, gy] = v9
         return self.cache[gx, gy]
 
+    def _data(self, x, y):
+        gx, gy = int(32 - x / self.SIZE), int(32 - y / self.SIZE)
+        return (self.dir / f"{MAP_ID:03}{gx:02}{gy:02}.map").read_bytes()
+
+    def water_level(self, x, y):
+        """Liquid surface at a position, or None where there is no liquid."""
+        data = self._data(x, y)
+        offset = struct.unpack_from("<11I", data)[7]
+        if not offset:
+            return None
+        _, flags, global_flags, _, off_x, off_y, width, height, level = struct.unpack_from("<4sBBHBBBBf", data, offset)
+        offset += 16
+        cx = int(128 * (32 - x / self.SIZE)) & 127
+        cy = int(128 * (32 - y / self.SIZE)) & 127
+        kind = global_flags
+        if not flags & 1:
+            offset += 16 * 16 * 2
+            kind = data[offset + (cx >> 3) * 16 + (cy >> 3)]
+            offset += 16 * 16
+        if not kind:
+            return None
+        if flags & 2:
+            return level
+        row, column = cx - off_y, cy - off_x
+        if not (0 <= row < height and 0 <= column < width):
+            return None
+        return struct.unpack_from("<f", data, offset + 4 * (row * width + column))[0]
+
+    def surface(self, x, y):
+        """What a player sees: the water surface over water, the ground elsewhere."""
+        ground = self.height(x, y)
+        water = self.water_level(x, y)
+        return ground if water is None else max(ground, water)
+
     def height(self, x, y):
         fx, fy = 128 * (32 - x / self.SIZE), 128 * (32 - y / self.SIZE)
         v9 = self._grid(int(32 - x / self.SIZE), int(32 - y / self.SIZE))
@@ -82,6 +118,28 @@ def boundary(corners):
         steps = max(1, round(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 / BEACON_SPACING))
         for i in range(steps):
             yield round(x1 + (x2 - x1) * i / steps, 1), round(y1 + (y2 - y1) * i / steps, 1)
+
+
+def contains(corners, x, y):
+    """Even-odd ray casting, only used to find which side of an edge is inside."""
+    inside = False
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+def ticks(corners, ring):
+    """(ring index, inner point) pairs: short lines from the boundary into the plot."""
+    for n in range(0, len(ring), TICK_EVERY):
+        (x, y), (next_x, next_y) = ring[n], ring[(n + 1) % len(ring)]
+        length = ((next_x - x) ** 2 + (next_y - y) ** 2) ** 0.5
+        normal_x, normal_y = -(next_y - y) / length, (next_x - x) / length
+        for side in (1, -1):
+            inner = (round(x + side * normal_x * TICK_LENGTH, 1), round(y + side * normal_y * TICK_LENGTH, 1))
+            if contains(corners, *inner):
+                yield n, inner
+                break
 
 
 def quote(text):
@@ -161,13 +219,11 @@ def generate(terrain):
                    f"SELECT {entry}, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;\n")
 
     out.append("\nDELETE FROM `gameobject_template` WHERE `entry` BETWEEN 900000 AND 900199;\n")
-    objects = [(GO_FLAG, 5, 7953, "Plot Boundary", 1.5, "")]
-    objects += [(GO_SIGN_BASE + p["id"], 10, 6134, f"For Sale: {p['name']}", 1, "go_land_plot_sign") for p in PLOTS]
+    objects = [(GO_SIGN_BASE + p["id"], 10, 6134, f"For Sale: {p['name']}", 1, "go_land_plot_sign") for p in PLOTS]
     out.append(insert("gameobject_template", ["entry", "type", "displayId", "name", "size", "ScriptName"], objects))
 
     spawns = []
     for plot in PLOTS:
-        spawns += [(GO_FLAG, x, y) for x, y in plot["corners"]]
         spawns.append((GO_SIGN_BASE + plot["id"], *plot["sign"]))
     out.append(f"DELETE FROM `gameobject` WHERE `guid` BETWEEN {SPAWN_GUID_BASE} AND {SPAWN_GUID_BASE + 999} "
                "AND `id` BETWEEN 900000 AND 900199;\n")
@@ -188,10 +244,14 @@ def generate(terrain):
         for n, position in enumerate(ring):
             links.append((first + n, first + (n + 1) % len(ring)))
             positions.append(position)
+        # A beacon draws one beam only, so each tick needs its own beacon aiming at the boundary.
+        for n, inner in ticks(plot["corners"], ring):
+            links.append((BEACON_GUID_BASE + len(positions), first + n))
+            positions.append(inner)
     out.append(f"DELETE FROM `creature` WHERE `guid` BETWEEN {BEACON_GUID_BASE} AND {BEACON_GUID_BASE + 899} "
                f"AND `id` = {NPC_BEACON};\n")
     out.append(insert("creature", ["guid", "id", "map", "position_x", "position_y", "position_z", "orientation", "spawntimesecs"],
-                      [(BEACON_GUID_BASE + n, NPC_BEACON, MAP_ID, x, y, round(terrain.height(x, y) + 0.2, 2), 0, 120)
+                      [(BEACON_GUID_BASE + n, NPC_BEACON, MAP_ID, x, y, round(terrain.surface(x, y) + BEACON_Z_OFFSET, 2), 0, 120)
                        for n, (x, y) in enumerate(positions)]))
     out.append("DELETE FROM `land_plot_beacon`;\n")
     out.append(insert("land_plot_beacon", ["guid", "next_guid"], links))

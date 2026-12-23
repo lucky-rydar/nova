@@ -137,7 +137,11 @@ public:
 // The beam is only two client-visible fields; no spell is actually cast.
 struct npc_land_beaconAI : public NullCreatureAI
 {
-    explicit npc_land_beaconAI(Creature* creature) : NullCreatureAI(creature) { }
+    explicit npc_land_beaconAI(Creature* creature) : NullCreatureAI(creature)
+    {
+        // Keeps the client from dropping a beacon to the bottom when it sits on water.
+        me->SetDisableGravity(true);
+    }
 
     void UpdateAI(uint32 diff) override
     {

@@ -42,7 +42,8 @@ in the same folder, edit it, then run `.reload config`.
 
 - **Land Registry Clerk** (by the road from Stormwind to Goldshire): marks a plot on your map.
 - **Plot sign**: shows the price and marks that plot.
-- A beam runs along the plot boundary, with flags on the corners.
+- A beam runs along the plot boundary on the ground or water surface.
+  Short ticks point into the plot.
 - A message appears when you enter or leave a plot.
 
 | Command | Effect |
