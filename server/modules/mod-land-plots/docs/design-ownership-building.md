@@ -20,7 +20,7 @@ No owner-set prices or commissions, no goods trading, no dungeon loot, no conque
 - Placing removes the item and inserts the record in one transaction; picking up is the reverse. No dupes.
 - The whole footprint (radius per object) must lie inside the plot. Object limit per plot in config.
 - Right click the deed: menu with the placed objects (paged). Each can be moved forward, back, left, right,
-  up and down and turned, in small, medium or large steps, brought in front of the player, or picked up.
+  up and down and turned clockwise or counterclockwise, in small, medium or large steps, brought in front of the player, or picked up.
   Directions are relative to where the character faces. There is no separate tool. NPCs have no up/down:
   the client draws them on the floor, and moving one snaps it to the floor.
 - Items: tent, house, smith, innkeeper, porter and a set of furniture. GMs add them with `.additem`;

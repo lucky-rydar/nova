@@ -163,7 +163,7 @@ namespace
             { SENDER_FORWARD, "Move forward" }, { SENDER_BACK, "Move back" },
             { SENDER_LEFT, "Move left" }, { SENDER_RIGHT, "Move right" },
             { SENDER_UP, "Move up" }, { SENDER_DOWN, "Move down" },
-            { SENDER_TURN_LEFT, "Turn left" }, { SENDER_TURN_RIGHT, "Turn right" }
+            { SENDER_TURN_LEFT, "Turn counterclockwise" }, { SENDER_TURN_RIGHT, "Turn clockwise" }
         };
         for (auto const& [sender, label] : moves)
         {
