@@ -325,11 +325,11 @@ namespace LandPlots
         Tell(player, Acore::StringFormat("You placed the {}. Right click your deed to manage it.", placeable->name));
     }
 
-    void MoveObject(Player* player, uint32 objectId, Position pos)
+    bool MoveObject(Player* player, uint32 objectId, Position pos)
     {
         PlacedObject* object = FindManaged(player, objectId);
         if (!object)
-            return;
+            return false;
 
         uint32 plotId = 0;
         std::string refusal = CheckSpot(player, *object->placeable, pos, plotId);
@@ -339,12 +339,12 @@ namespace LandPlots
         if (!refusal.empty())
         {
             Tell(player, refusal);
-            return;
+            return false;
         }
 
         pos.SetOrientation(object->pos.GetOrientation());
         Respawn(*object, player->GetMapId(), pos);
-        Tell(player, Acore::StringFormat("You moved the {}.", object->placeable->name));
+        return true;
     }
 
     void RotateObject(Player* player, uint32 objectId, float angle)

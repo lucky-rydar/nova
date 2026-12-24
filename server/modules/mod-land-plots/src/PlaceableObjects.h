@@ -55,7 +55,8 @@ namespace LandPlots
 
     // All of these check permission and tell the player why they refuse.
     void PlaceObject(Player* player, Item* item, Position pos);
-    void MoveObject(Player* player, uint32 objectId, Position pos);
+    // Keeps the orientation. False if refused.
+    bool MoveObject(Player* player, uint32 objectId, Position pos);
     void RotateObject(Player* player, uint32 objectId, float angle);
     void PickUpObject(Player* player, uint32 objectId);
 

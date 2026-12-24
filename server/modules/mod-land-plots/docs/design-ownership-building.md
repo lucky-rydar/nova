@@ -7,7 +7,7 @@ No owner-set prices or commissions, no goods trading, no dungeon loot, no conque
   Name "Deed: <plot name>". Unbound, not stackable, no sell price.
 - Only the item instance recorded for the plot is valid. Copies and old deeds are void.
 - Bought for gold (LandPlots.Price*) at the Land Registry Clerk, with a confirmation. Money, item and record are
-  saved in one transaction. The Builder's Hammer is given with it; the clerk hands out a new one if lost.
+  saved in one transaction.
 - Holder = the character with the deed in bags or bank. In mail, auction or guild bank the plot is frozen.
 - Deed destroyed (its item_instance is gone and no online player has it) -> plot is for sale again.
   Never release a deed that may merely be unsaved.
@@ -19,8 +19,10 @@ No owner-set prices or commissions, no goods trading, no dungeon loot, no conque
 - Only the deed holder places, moves, rotates and picks up (GM in GM mode may too).
 - Placing removes the item and inserts the record in one transaction; picking up is the reverse. No dupes.
 - The whole footprint (radius per object) must lie inside the plot. Object limit per plot in config.
-- Right click the deed: menu with the placed objects (paged), each with move, rotate left/right, pick up.
-  "Move" selects the object; then the Builder's Hammer shows the circle and the click moves it.
+- Right click the deed: menu with the placed objects (paged). Each can be moved forward, back, left, right,
+  up and down and turned, in small, medium or large steps, brought in front of the player, or picked up.
+  Directions are relative to where the character faces. There is no separate tool. NPCs have no up/down:
+  the client draws them on the floor, and moving one snaps it to the floor.
 - Items: tent, house, smith, innkeeper, porter and a set of furniture. GMs add them with `.additem`;
   `.plot items` (GM) lists ids.
 
@@ -30,6 +32,6 @@ No owner-set prices or commissions, no goods trading, no dungeon loot, no conque
 - Anyone may use them; while the plot is frozen they refuse. Their menu also offers "Pack up" to the deed holder.
 
 ## Status (2026-12-24)
-Built. Checked in the client: purchase with deed and hammer, placing, deed menu, rotate, move, persistence over a
+Built. Checked in the client: purchase with deed, placing, deed menu, rotate, move, persistence over a
 restart, all furniture, innkeeper, porter, pick up, release of a destroyed deed. Not checked: deed transfer by trade,
 mail or auction, placement refusal at the border, smith repair, `.plot delete ... force`.

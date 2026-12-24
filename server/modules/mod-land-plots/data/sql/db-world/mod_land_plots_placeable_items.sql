@@ -1,4 +1,4 @@
--- Placeable items and the Builder's Hammer. The ids are unused items that the client already
+-- Placeable items. The ids are unused items that the client already
 -- knows from Item.dbc, so class, subclass, displayid (the icon) and InventoryType are left as
 -- they are. 42321 (Toss Bucket) gives the ground circle; the server never casts it.
 UPDATE `item_template` SET `Quality` = 3, `Flags` = 0, `FlagsExtra` = 0, `BuyPrice` = 0, `SellPrice` = 0,
@@ -9,8 +9,7 @@ UPDATE `item_template` SET `Quality` = 3, `Flags` = 0, `FlagsExtra` = 0, `BuyPri
   `spellcategory_1` = 0, `spellcategorycooldown_1` = -1, `spellid_2` = 0, `spellid_3` = 0, `spellid_4` = 0,
   `spellid_5` = 0
 WHERE `entry` IN (4579, 3503, 4486, 42590, 32618, 32551, 32553, 45029,
-  32554, 32555, 32552, 5438, 23418, 23364, 41749, 4618);
-UPDATE `item_template` SET `maxcount` = 1 WHERE `entry` = 4618;
+  32554, 32555, 32552, 5438, 23418, 23364, 41749);
 
 UPDATE `item_template` SET `name` = 'Folded Tent', `description` = 'Pitch it on your land.'
 WHERE `entry` = 4579;
@@ -42,15 +41,15 @@ UPDATE `item_template` SET `name` = 'Lamp Post', `description` = 'Light up your 
 WHERE `entry` = 23364;
 UPDATE `item_template` SET `name` = 'Festive Banner', `description` = 'Fly it on your land.'
 WHERE `entry` = 41749;
-UPDATE `item_template` SET `name` = 'Builder''s Hammer', `description` = 'Moves what you chose in the deed menu.'
-WHERE `entry` = 4618;
 -- Otherwise non-English clients show the old names.
 DELETE FROM `item_template_locale` WHERE `ID` IN (4579, 3503, 4486, 42590, 32618, 32551, 32553, 45029,
-  32554, 32555, 32552, 5438, 23418, 23364, 41749, 4618);
+  32554, 32555, 32552, 5438, 23418, 23364, 41749);
 
-DELETE FROM `npc_text` WHERE `ID` = 900210;
+DELETE FROM `npc_text` WHERE `ID` IN (900210, 900211);
 INSERT INTO `npc_text` (`ID`, `text0_0`, `text0_1`, `Probability0`) VALUES
-(900210, 'What is built on this land:', 'What is built on this land:', 1);
+(900210, 'What is built on this land:', 'What is built on this land:', 1),
+(900211, 'Directions are yours: forward is where your character is facing.',
+  'Directions are yours: forward is where your character is facing.', 1);
 
 -- Displays that stock data spawns. Chairs and benches (type 7): Data0 seats, Data1 height.
 -- Campfire (type 8): spell focus 4 (cooking fire) within 10 yards.
@@ -88,5 +87,4 @@ INSERT INTO `command` (`name`, `security`, `help`) VALUES
 
 -- Some old ids are currency tokens or profession goods; ours must stay in ordinary bags.
 UPDATE `item_template` SET `BagFamily` = 0
-WHERE `entry` IN (4579, 3503, 4486, 42590, 32618, 32551, 32553, 45029, 32554, 32555, 32552, 5438, 23418, 23364, 41749,
-  4618);
+WHERE `entry` IN (4579, 3503, 4486, 42590, 32618, 32551, 32553, 45029, 32554, 32555, 32552, 5438, 23418, 23364, 41749);

@@ -16,7 +16,7 @@
  */
 
 // Building: items that show the ground circle on right click and place an object there,
-// the deed's management menu and the Builder's Hammer that moves objects.
+// and the deed's management menu that moves them.
 
 #include "AllCreatureScript.h"
 #include "AllGameObjectScript.h"
@@ -29,8 +29,10 @@
 #include "Item.h"
 #include "LandDeed.h"
 #include "LandPlotMgr.h"
+#include "Map.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "PlaceableGeometry.h"
 #include "PlaceableObjects.h"
 #include "Player.h"
 #include "PlayerScript.h"
@@ -48,15 +50,35 @@ using namespace Acore::ChatCommands;
 namespace
 {
     constexpr float MAX_PICKUP_COMMAND_DISTANCE = 30.0f;
-    constexpr float ROTATION_STEP = 0.7853982f;     // 45 degrees
+    struct Step
+    {
+        char const* name;
+        float yards;
+        float radians;
+    };
+
+    constexpr Step STEPS[] =
+    {
+        { "small (0.25 yd, 5 degrees)", 0.25f, 0.0872665f },
+        { "medium (1 yd, 15 degrees)",  1.0f,  0.2617994f },
+        { "large (4 yd, 45 degrees)",   4.0f,  0.7853982f }
+    };
 
     constexpr uint32 MENU_DEED = 900210;            // gossip menu id and npc_text id
+    constexpr uint32 TEXT_OBJECT = 900211;          // npc_text of one object's menu
     constexpr uint32 SENDER_PAGE = 1;               // action: number of objects to skip
     constexpr uint32 SENDER_OBJECT = 2;             // action: object id, as below
-    constexpr uint32 SENDER_MOVE = 3;
-    constexpr uint32 SENDER_LEFT = 4;
-    constexpr uint32 SENDER_RIGHT = 5;
-    constexpr uint32 SENDER_PICK_UP = 6;
+    constexpr uint32 SENDER_FORWARD = 3;
+    constexpr uint32 SENDER_BACK = 4;
+    constexpr uint32 SENDER_LEFT = 5;
+    constexpr uint32 SENDER_RIGHT = 6;
+    constexpr uint32 SENDER_UP = 7;
+    constexpr uint32 SENDER_DOWN = 8;
+    constexpr uint32 SENDER_TURN_LEFT = 9;
+    constexpr uint32 SENDER_TURN_RIGHT = 10;
+    constexpr uint32 SENDER_STEP = 11;
+    constexpr uint32 SENDER_BRING = 12;
+    constexpr uint32 SENDER_PICK_UP = 13;
 
     // A gossip menu holds 32 items at most.
     constexpr uint32 OBJECTS_PER_PAGE = 25;
@@ -67,7 +89,7 @@ namespace
     struct BuildState : DataMap::Base
     {
         uint32 MenuPlotId = 0;
-        uint32 MovingObjectId = 0;
+        uint32 StepIndex = 1;
     };
 
     BuildState* GetState(Player* player)
@@ -134,15 +156,78 @@ namespace
             return;
         }
 
-        std::string const name = object->placeable->name;
         ClearGossipMenuFor(player);
         player->PlayerTalkClass->GetGossipMenu().SetMenuId(MENU_DEED);
-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Move the " + name, SENDER_MOVE, objectId);
-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Rotate left", SENDER_LEFT, objectId);
-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Rotate right", SENDER_RIGHT, objectId);
+        std::pair<uint32, char const*> const moves[] =
+        {
+            { SENDER_FORWARD, "Move forward" }, { SENDER_BACK, "Move back" },
+            { SENDER_LEFT, "Move left" }, { SENDER_RIGHT, "Move right" },
+            { SENDER_UP, "Move up" }, { SENDER_DOWN, "Move down" },
+            { SENDER_TURN_LEFT, "Turn left" }, { SENDER_TURN_RIGHT, "Turn right" }
+        };
+        for (auto const& [sender, label] : moves)
+        {
+            // The client always draws an NPC standing on the floor, so it has no height to change.
+            if (object->placeable->creature && (sender == SENDER_UP || sender == SENDER_DOWN))
+                continue;
+
+            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, label, sender, objectId);
+        }
+
+        AddGossipItemFor(player, GOSSIP_ICON_TRAINER,
+            Acore::StringFormat("Step: {}", STEPS[GetState(player)->StepIndex].name), SENDER_STEP, objectId);
+        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
+            Acore::StringFormat("Bring the {} in front of me", object->placeable->name), SENDER_BRING, objectId);
         AddGossipItemFor(player, GOSSIP_ICON_VENDOR, "Pick up", SENDER_PICK_UP, objectId);
         AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Back to the list", SENDER_PAGE, 0);
-        SendGossipMenuFor(player, MENU_DEED, player->GetGUID());
+        SendGossipMenuFor(player, TEXT_OBJECT, player->GetGUID());
+    }
+
+    // Moves or turns an object as seen by the player: forward is where the character faces.
+    void Adjust(Player* player, LandPlots::PlacedObject const& object, uint32 sender)
+    {
+        Step const& step = STEPS[GetState(player)->StepIndex];
+        if (sender == SENDER_TURN_LEFT || sender == SENDER_TURN_RIGHT)
+        {
+            // Orientation grows counterclockwise, seen from above.
+            LandPlots::RotateObject(player, object.id, sender == SENDER_TURN_LEFT ? step.radians : -step.radians);
+            return;
+        }
+
+        float ahead = 0.0f;
+        float left = 0.0f;
+        float up = 0.0f;
+        Position pos = object.pos;
+        LandPlots::Point from = { pos.GetPositionX(), pos.GetPositionY() };
+        if (sender == SENDER_BRING)
+        {
+            from = { player->GetPositionX(), player->GetPositionY() };
+            ahead = object.placeable->radius + 1.0f;
+            pos.m_positionZ = player->GetPositionZ();
+        }
+        else if (sender == SENDER_FORWARD || sender == SENDER_BACK)
+            ahead = sender == SENDER_FORWARD ? step.yards : -step.yards;
+        else if (sender == SENDER_LEFT || sender == SENDER_RIGHT)
+            left = sender == SENDER_LEFT ? step.yards : -step.yards;
+        else if (sender == SENDER_UP || sender == SENDER_DOWN)
+            up = sender == SENDER_UP ? step.yards : -step.yards;
+        else
+            return;
+
+        LandPlots::Point const to = LandPlots::Offset(from, player->GetOrientation(), ahead, left);
+        pos.m_positionX = float(to.x);
+        pos.m_positionY = float(to.y);
+        pos.m_positionZ += up;
+        if (object.placeable->creature)
+        {
+            // Follow slopes and floors.
+            float const floor = player->GetMap()->GetHeight(player->GetPhaseMask(), pos.GetPositionX(),
+                pos.GetPositionY(), pos.GetPositionZ() + 3.0f);
+            if (floor > INVALID_HEIGHT)
+                pos.m_positionZ = floor;
+        }
+
+        LandPlots::MoveObject(player, object.id, pos);
     }
 
     void OpenDeedMenu(Player* player, Item* deed)
@@ -160,23 +245,6 @@ namespace
         GetState(player)->MenuPlotId = plotId;
         ShowObjectList(player, 0);
     }
-
-    void UseHammer(Player* player, SpellCastTargets const& targets)
-    {
-        BuildState* state = GetState(player);
-        if (!state->MovingObjectId || !targets.HasDst())
-        {
-            ChatHandler(player->GetSession()).SendSysMessage(
-                "Right click your deed, choose an object and Move, then use the hammer.");
-            return;
-        }
-
-        Defer([playerGuid = player->GetGUID(), objectId = state->MovingObjectId, pos = Position(*targets.GetDstPos())]
-        {
-            if (Player* mover = ObjectAccessor::FindPlayer(playerGuid))
-                LandPlots::MoveObject(mover, objectId, pos);
-        });
-    }
 }
 
 class placeable_items_player : public PlayerScript
@@ -191,8 +259,7 @@ public:
     {
         uint32 const entry = item->GetEntry();
         bool const deed = LandPlots::IsDeedItem(entry);
-        bool const hammer = entry == LandPlots::BUILDER_HAMMER_ITEM;
-        if (!deed && !hammer && !LandPlots::FindPlaceable(entry))
+        if (!deed && !LandPlots::FindPlaceable(entry))
             return true;
 
         // Without an answer the client keeps the cast pending. The server never casts the spell.
@@ -201,8 +268,6 @@ public:
 
         if (deed)
             OpenDeedMenu(player, item);
-        else if (hammer)
-            UseHammer(player, targets);
         else if (targets.HasDst())
         {
             Defer([playerGuid = player->GetGUID(), itemGuid = item->GetGUID(), pos = Position(*targets.GetDstPos())]
@@ -241,24 +306,19 @@ public:
             return;
         }
 
-        if (sender == SENDER_MOVE)
-        {
-            state->MovingObjectId = action;
-            CloseGossipMenuFor(player);
-            ChatHandler(player->GetSession()).PSendSysMessage(
-                "Use your Builder's Hammer and click where the {} should stand.", object->placeable->name);
-        }
-        else if (sender == SENDER_LEFT || sender == SENDER_RIGHT)
-        {
-            // Orientation grows counterclockwise, seen from above.
-            LandPlots::RotateObject(player, action, sender == SENDER_LEFT ? ROTATION_STEP : -ROTATION_STEP);
-            ShowObjectMenu(player, action);
-        }
-        else if (sender == SENDER_PICK_UP)
+        if (sender == SENDER_PICK_UP)
         {
             LandPlots::PickUpObject(player, action);
             ShowObjectList(player, 0);
+            return;
         }
+
+        if (sender == SENDER_STEP)
+            state->StepIndex = (state->StepIndex + 1) % std::size(STEPS);
+        else
+            Adjust(player, *object, sender);
+
+        ShowObjectMenu(player, action);
     }
 };
 
@@ -374,8 +434,6 @@ public:
     {
         for (LandPlots::Placeable const& placeable : LandPlots::GetPlaceables())
             handler->PSendSysMessage(".additem {} - {}", placeable.itemId, placeable.name);
-
-        handler->PSendSysMessage(".additem {} - Builder's Hammer", LandPlots::BUILDER_HAMMER_ITEM);
         return true;
     }
 };

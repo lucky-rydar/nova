@@ -35,8 +35,6 @@ namespace LandPlots
     std::string BuyPlot(Player* player, Plot const& plot);
     // A new deed for free, the old one becomes void.
     std::string GrantDeed(Player* player, Plot const& plot);
-    // Gives the Builder's Hammer unless the player already has one. False if the bags are full.
-    bool GiveBuilderHammer(Player* player);
 }
 
 #endif

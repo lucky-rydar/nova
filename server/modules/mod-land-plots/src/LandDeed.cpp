@@ -111,7 +111,6 @@ namespace LandPlots
                 player->ModifyMoney(-int32(price));
 
             player->SendNewItem(deed, 1, true, false);
-            bool const hasHammer = GiveBuilderHammer(player);
 
             ObjectGuid::LowType const itemGuid = deed->GetGUID().GetCounter();
             {
@@ -128,8 +127,8 @@ namespace LandPlots
             LOG_INFO("module", "mod-land-plots: {} got the deed of plot {} (item {}) for {} copper.",
                 player->GetGUID().ToString(), plot.id, itemGuid, price);
 
-            return Acore::StringFormat("You now own {}.{}", plot.name,
-                hasHammer ? "" : " Your bags are full: ask the Land Registry Clerk for a Builder's Hammer later.");
+            return Acore::StringFormat("You now own {}. Right click the deed to manage what you build there.",
+                plot.name);
         }
     }
 
@@ -235,22 +234,6 @@ namespace LandPlots
         return IssueDeed(player, plot, 0);
     }
 
-    bool GiveBuilderHammer(Player* player)
-    {
-        if (player->HasItemCount(BUILDER_HAMMER_ITEM, 1, true))
-            return true;
-
-        ItemPosCountVec dest;
-        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, BUILDER_HAMMER_ITEM, 1) != EQUIP_ERR_OK)
-            return false;
-
-        Item* hammer = player->StoreNewItem(dest, BUILDER_HAMMER_ITEM, true);
-        if (!hammer)
-            return false;
-
-        player->SendNewItem(hammer, 1, true, false);
-        return true;
-    }
 }
 
 class land_deed_world : public WorldScript

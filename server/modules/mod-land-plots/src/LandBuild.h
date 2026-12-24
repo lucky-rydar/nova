@@ -8,9 +8,6 @@ class Player;
 
 namespace LandPlots
 {
-    // Item that shows the ground circle to move an object chosen in the deed menu.
-    constexpr uint32 BUILDER_HAMMER_ITEM = 4618;
-
     // Plot of a spawned placed object, or 0.
     [[nodiscard]] uint32 GetPlacedPlotId(ObjectGuid guid);
     // Takes a placed object back into the bags of the deed holder (or a GM in GM mode).

@@ -28,7 +28,6 @@ namespace
     constexpr uint32 SENDER_PAGE = 3;    // action: number of plots to skip
     constexpr uint32 SENDER_PLOT = 4;    // action: plot id
     constexpr uint32 SENDER_BUY = 5;     // action: plot id
-    constexpr uint32 SENDER_HAMMER = 6;
 
     // A gossip menu holds 32 items at most.
     constexpr uint32 PLOTS_PER_PAGE = 25;
@@ -54,15 +53,6 @@ namespace
             return "for sale, " + FormatMoney(plot.price);
 
         return LandPlots::HoldsDeed(player, plot.id) ? "yours" : "owned";
-    }
-
-    bool HoldsAnyDeed(Player* player)
-    {
-        for (auto const& [id, plot] : sLandPlotMgr->GetPlots())
-            if (LandPlots::HoldsDeed(player, id))
-                return true;
-
-        return false;
     }
 }
 
@@ -162,11 +152,6 @@ public:
         ChatHandler chat(player->GetSession());
         if (sender == SENDER_HIDE)
             LandPlots::HideQuests(player);
-        else if (sender == SENDER_HAMMER)
-        {
-            if (HoldsAnyDeed(player) && !LandPlots::GiveBuilderHammer(player))
-                chat.SendSysMessage("Make room in your bags first.");
-        }
         else if (LandPlots::Plot const* plot = sLandPlotMgr->GetPlot(action))
         {
             if (sender == SENDER_SHOW)
@@ -198,9 +183,6 @@ private:
         ClearGossipMenuFor(player);
         if (sLandPlotMgr->IsEnabled())
         {
-            if (!player->HasItemCount(LandPlots::BUILDER_HAMMER_ITEM, 1, true) && HoldsAnyDeed(player))
-                AddGossipItemFor(player, GOSSIP_ICON_CHAT, "I lost my Builder's Hammer", SENDER_HAMMER, 0);
-
             uint32 index = 0;
             for (auto const& [id, plot] : sLandPlotMgr->GetPlots())
             {

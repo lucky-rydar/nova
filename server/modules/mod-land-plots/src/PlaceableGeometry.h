@@ -34,6 +34,15 @@ namespace LandPlots
         return true;
     }
 
+    // The point the given yards ahead and to the left of someone at `from` looking along `facing`
+    // (radians, counterclockwise from the x axis).
+    inline Point Offset(Point const& from, double facing, double ahead, double left)
+    {
+        double const c = std::cos(facing);
+        double const s = std::sin(facing);
+        return { from.x + ahead * c - left * s, from.y + ahead * s + left * c };
+    }
+
     // The angle in [0, 2 pi).
     inline float WrapAngle(float angle)
     {

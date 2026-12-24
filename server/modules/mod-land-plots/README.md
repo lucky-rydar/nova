@@ -40,8 +40,9 @@ in the same folder, edit it, then run `.reload config`.
 
 ## In game
 
-- **Land Registry Clerk** (inside Stormwind City): lists plots, marks one on your map, sells it for gold
-  and replaces a lost Builder's Hammer.
+- **Land Registry Clerk** (inside Stormwind City): lists plots, marks one on your map and sells it for gold.
+- **Building**: right click a placeable item and click the ground. Right click the deed to move, turn,
+  raise, lower or pick up what stands on the plot. Directions are relative to where your character faces.
 - **Plot sign**: shows whether the plot is for sale, yours or owned, and marks it.
 - **Deed**: whoever has it in bags or bank owns the plot. In mail, on the auction house or in a guild
   bank the plot is frozen. A destroyed deed puts the plot up for sale again (within a minute after the

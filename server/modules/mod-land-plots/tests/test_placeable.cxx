@@ -23,5 +23,12 @@ int main()
     CHECK(WrapAngle(7.0f) > 0.71f && WrapAngle(7.0f) < 0.72f);
     CHECK(WrapAngle(0.0f) == 0.0f);
 
+    // Facing north (+x), left is +y.
+    Point const north = Offset({ 10, 10 }, 0, 2, 1);
+    CHECK(std::abs(north.x - 12) < 1e-6 && std::abs(north.y - 11) < 1e-6);
+    // Facing +y, ahead is +y and left is -x.
+    Point const turned = Offset({ 10, 10 }, 1.5707963, 2, 1);
+    CHECK(std::abs(turned.x - 9) < 1e-6 && std::abs(turned.y - 12) < 1e-6);
+
     return Report("placeable");
 }
