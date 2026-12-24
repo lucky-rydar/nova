@@ -55,7 +55,7 @@ INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`,
 
 -- The clerk by the road from Stormwind to Goldshire.
 INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`)
-VALUES (6000000, 900000, 0, -9303, 158, 68.3, 0, 120);
+VALUES (6000000, 900000, 0, -8925.247, 605.193, 99.52, 1.478, 120);
 
 DELETE FROM `npc_text` WHERE `ID` IN (900000, 900001);
 INSERT INTO `npc_text` (`ID`, `text0_0`, `text0_1`, `Probability0`) VALUES

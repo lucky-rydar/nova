@@ -40,7 +40,7 @@ in the same folder, edit it, then run `.reload config`.
 
 ## In game
 
-- **Land Registry Clerk** (by the road from Stormwind to Goldshire): marks a plot on your map.
+- **Land Registry Clerk** (inside Stormwind City): marks a plot on your map.
 - **Plot sign**: shows the price and marks that plot.
 - A beam runs along the plot boundary on the ground or water surface.
   Short ticks point into the plot.
