@@ -18,7 +18,7 @@ DELETE FROM `item_template_locale` WHERE `ID` IN (4579, 3503, 4486);
 DELETE FROM `gameobject_template` WHERE `entry` IN (900200, 900201);
 INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `ScriptName`) VALUES
 (900200, 10, 7211, 'Tent', 1, 'go_placeable_object'),
-(900201, 5, 7465, 'Farmhouse', 1, '');
+(900201, 14, 7465, 'Farmhouse', 1, '');
 
 DELETE FROM `creature_template` WHERE `entry` = 900200;
 INSERT INTO `creature_template` (`entry`, `name`, `subname`, `minlevel`, `maxlevel`, `faction`, `npcflag`, `unit_class`,
