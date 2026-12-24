@@ -15,210 +15,296 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Spike: items that show the ground circle on right click and place an object there.
-// Placed objects live in memory only and are gone after a server restart.
+// Building: items that show the ground circle on right click and place an object there,
+// the deed's management menu and the Builder's Hammer that moves objects.
 
+#include "AllCreatureScript.h"
+#include "AllGameObjectScript.h"
 #include "Chat.h"
 #include "CommandScript.h"
+#include "Config.h"
 #include "Creature.h"
-#include "CreatureScript.h"
 #include "GameObject.h"
 #include "GameObjectScript.h"
 #include "Item.h"
+#include "LandDeed.h"
 #include "LandPlotMgr.h"
-#include "Map.h"
-#include "MapMgr.h"
+#include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "PlaceableObjects.h"
 #include "Player.h"
 #include "PlayerScript.h"
 #include "ScriptedGossip.h"
 #include "Spell.h"
 #include "SpellMgr.h"
-#include "TemporarySummon.h"
+#include "StringFormat.h"
+#include "WorldScript.h"
+#include <algorithm>
+#include <functional>
 #include <mutex>
-#include <unordered_map>
 
 using namespace Acore::ChatCommands;
 
 namespace
 {
-    enum class PlaceableType
-    {
-        GameObject,
-        Creature
-    };
+    constexpr float MAX_PICKUP_COMMAND_DISTANCE = 30.0f;
+    constexpr float ROTATION_STEP = 0.7853982f;     // 45 degrees
 
-    struct Placeable
-    {
-        uint32 ItemId;
-        PlaceableType Type;
-        uint32 Entry;     // gameobject_template or creature_template entry
-        char const* Name;
-    };
+    constexpr uint32 MENU_DEED = 900210;            // gossip menu id and npc_text id
+    constexpr uint32 SENDER_PAGE = 1;               // action: number of objects to skip
+    constexpr uint32 SENDER_OBJECT = 2;             // action: object id, as below
+    constexpr uint32 SENDER_MOVE = 3;
+    constexpr uint32 SENDER_LEFT = 4;
+    constexpr uint32 SENDER_RIGHT = 5;
+    constexpr uint32 SENDER_PICK_UP = 6;
 
-    constexpr Placeable PLACEABLES[] =
-    {
-        { 4579, PlaceableType::GameObject, 900200, "tent" },
-        { 3503, PlaceableType::GameObject, 900201, "house" },
-        { 4486, PlaceableType::Creature,   900200, "smith" }
-    };
-
-    // The item's on-use spell (Toss Bucket, 3 yard circle, 25 yard range) only makes
-    // the client show the targeting circle. The server never casts it.
-    constexpr float MAX_PLACE_DISTANCE = 30.0f;
-    constexpr float MAX_PICKUP_DISTANCE = 30.0f;
+    // A gossip menu holds 32 items at most.
+    constexpr uint32 OBJECTS_PER_PAGE = 25;
 
     constexpr uint32 ACTION_PICK_UP = 1;
-    constexpr uint32 ACTION_REPAIR = 2;
 
-    struct PlacedObject
+    // What the player is doing with their deed. Lives on the Player object.
+    struct BuildState : DataMap::Base
     {
-        ObjectGuid Owner;
-        uint32 ItemId = 0;
-        uint32 MapId = 0;
-        Position Pos;
-        char const* Name = "";
+        uint32 MenuPlotId = 0;
+        uint32 MovingObjectId = 0;
     };
 
-    // Keyed by the spawned object's guid. Maps may update in parallel.
-    std::unordered_map<ObjectGuid, PlacedObject> placedObjects;
-    std::mutex placedLock;
-
-    Placeable const* FindPlaceable(uint32 itemId)
+    BuildState* GetState(Player* player)
     {
-        for (Placeable const& placeable : PLACEABLES)
-            if (placeable.ItemId == itemId)
-                return &placeable;
-
-        return nullptr;
+        return player->CustomData.GetDefault<BuildState>("mod-land-plots-build");
     }
 
-    ObjectGuid Spawn(Map* map, Placeable const& placeable, Position const& pos)
-    {
-        if (placeable.Type == PlaceableType::Creature)
-        {
-            TempSummon* creature = map->SummonCreature(placeable.Entry, pos);
-            return creature ? creature->GetGUID() : ObjectGuid::Empty;
-        }
+    // Item use is handled while maps update; changes wait for the world thread.
+    std::vector<std::function<void()>> deferred;
+    std::mutex deferredLock;
 
-        GameObject* go = map->SummonGameObject(placeable.Entry, pos, 0.0f, 0.0f, 0.0f, 0.0f, 0);
-        return go ? go->GetGUID() : ObjectGuid::Empty;
+    void Defer(std::function<void()> action)
+    {
+        std::lock_guard<std::mutex> guard(deferredLock);
+        deferred.push_back(std::move(action));
     }
 
-    void Despawn(ObjectGuid guid, uint32 mapId)
+    void ShowObjectList(Player* player, uint32 skip)
     {
-        Map* map = sMapMgr->FindMap(mapId, 0);
-        if (!map)
-            return;
-
-        if (guid.IsGameObject())
+        uint32 const plotId = GetState(player)->MenuPlotId;
+        std::vector<LandPlots::PlacedObject const*> objects = LandPlots::GetPlotObjects(plotId);
+        if (objects.empty())
         {
-            if (GameObject* go = map->GetGameObject(guid))
-                go->Delete();
+            ChatHandler(player->GetSession()).SendSysMessage("Nothing is built on this plot yet.");
+            CloseGossipMenuFor(player);
+            return;
         }
-        else if (Creature* creature = map->GetCreature(guid))
-            creature->DespawnOrUnsummon();
+
+        // Nearest first, objects on other maps last.
+        auto const distance = [player](LandPlots::PlacedObject const* object)
+        {
+            return object->mapId == player->GetMapId() ? player->GetExactDist2d(&object->pos) : 1e9f;
+        };
+        std::stable_sort(objects.begin(), objects.end(),
+            [&distance](auto const* a, auto const* b) { return distance(a) < distance(b); });
+
+        ClearGossipMenuFor(player);
+        player->PlayerTalkClass->GetGossipMenu().SetMenuId(MENU_DEED);
+        for (std::size_t i = skip; i < objects.size() && i < skip + OBJECTS_PER_PAGE; ++i)
+        {
+            float const yards = distance(objects[i]);
+            std::string label = objects[i]->placeable->name;
+            if (yards < 1e9f)
+                label += Acore::StringFormat(" ({:.0f} yd)", yards);
+
+            AddGossipItemFor(player, GOSSIP_ICON_CHAT, label, SENDER_OBJECT, objects[i]->id);
+        }
+
+        if (objects.size() > skip + OBJECTS_PER_PAGE)
+            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "More", SENDER_PAGE, skip + OBJECTS_PER_PAGE);
+
+        if (skip)
+            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Back to the first page", SENDER_PAGE, 0);
+
+        SendGossipMenuFor(player, MENU_DEED, player->GetGUID());
     }
 
-    // Returns the item to the player and removes the object.
-    void PickUp(Player* player, ObjectGuid guid)
+    void ShowObjectMenu(Player* player, uint32 objectId)
     {
-        ChatHandler chat(player->GetSession());
-        PlacedObject placed;
+        LandPlots::PlacedObject const* object = LandPlots::GetPlacedObject(objectId);
+        if (!object || object->plotId != GetState(player)->MenuPlotId)
         {
-            std::lock_guard<std::mutex> guard(placedLock);
-            auto const itr = placedObjects.find(guid);
-            if (itr == placedObjects.end())
-                return;
-
-            if (itr->second.Owner != player->GetGUID() && !player->IsGameMaster())
-            {
-                chat.SendSysMessage("This does not belong to you.");
-                return;
-            }
-
-            placed = itr->second;
-            if (!player->AddItem(placed.ItemId, 1))
-            {
-                chat.SendSysMessage("Make room in your bags first.");
-                return;
-            }
-
-            placedObjects.erase(itr);
+            ShowObjectList(player, 0);
+            return;
         }
 
-        Despawn(guid, placed.MapId);
-        chat.PSendSysMessage("You picked up the {}. Use the item to place it again.", placed.Name);
+        std::string const name = object->placeable->name;
+        ClearGossipMenuFor(player);
+        player->PlayerTalkClass->GetGossipMenu().SetMenuId(MENU_DEED);
+        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Move the " + name, SENDER_MOVE, objectId);
+        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Rotate left", SENDER_LEFT, objectId);
+        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Rotate right", SENDER_RIGHT, objectId);
+        AddGossipItemFor(player, GOSSIP_ICON_VENDOR, "Pick up", SENDER_PICK_UP, objectId);
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Back to the list", SENDER_PAGE, 0);
+        SendGossipMenuFor(player, MENU_DEED, player->GetGUID());
     }
 
-    void Place(Player* player, Item* item, Placeable const& placeable, SpellCastTargets const& targets)
+    void OpenDeedMenu(Player* player, Item* deed)
     {
-        ChatHandler chat(player->GetSession());
-        if (!targets.HasDst() || player->GetTransport())
+        uint32 const plotId = LandPlots::GetDeedPlotId(deed);
+        if (!plotId)
         {
-            chat.SendSysMessage("You cannot place this here.");
+            ChatHandler(player->GetSession()).SendSysMessage("This deed is void.");
             return;
         }
 
-        if (player->IsInCombat() || !player->IsAlive())
+        if (!LandPlots::CanManagePlot(player, plotId))
+            return;
+
+        GetState(player)->MenuPlotId = plotId;
+        ShowObjectList(player, 0);
+    }
+
+    void UseHammer(Player* player, SpellCastTargets const& targets)
+    {
+        BuildState* state = GetState(player);
+        if (!state->MovingObjectId || !targets.HasDst())
         {
-            chat.SendSysMessage("You cannot place this right now.");
+            ChatHandler(player->GetSession()).SendSysMessage(
+                "Right click your deed, choose an object and Move, then use the hammer.");
             return;
         }
 
-        Position pos = *targets.GetDstPos();
-        if (player->GetExactDist2d(pos) > MAX_PLACE_DISTANCE)
+        Defer([playerGuid = player->GetGUID(), objectId = state->MovingObjectId, pos = Position(*targets.GetDstPos())]
         {
-            chat.SendSysMessage("That spot is too far away.");
-            return;
-        }
-
-        if (!sLandPlotMgr->IsEnabled() ||
-            !sLandPlotMgr->FindPlotAt(player->GetMapId(), pos.GetPositionX(), pos.GetPositionY()))
-        {
-            chat.SendSysMessage("You can only place this inside a land plot.");
-            return;
-        }
-
-        // The object faces whoever placed it.
-        pos.SetOrientation(pos.GetAbsoluteAngle(player->GetPositionX(), player->GetPositionY()));
-
-        ObjectGuid const guid = Spawn(player->GetMap(), placeable, pos);
-        if (!guid)
-        {
-            chat.PSendSysMessage("Could not place the {}.", placeable.Name);
-            return;
-        }
-
-        {
-            std::lock_guard<std::mutex> guard(placedLock);
-            placedObjects[guid] = { player->GetGUID(), placeable.ItemId, player->GetMapId(), pos, placeable.Name };
-        }
-
-        player->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
-        chat.PSendSysMessage("You placed the {}. Type .placed pickup next to it to take it back.", placeable.Name);
+            if (Player* mover = ObjectAccessor::FindPlayer(playerGuid))
+                LandPlots::MoveObject(mover, objectId, pos);
+        });
     }
 }
 
 class placeable_items_player : public PlayerScript
 {
 public:
-    placeable_items_player() : PlayerScript("placeable_items_player", { PLAYERHOOK_CAN_CAST_ITEM_USE_SPELL }) { }
+    placeable_items_player() : PlayerScript("placeable_items_player",
+        { PLAYERHOOK_CAN_CAST_ITEM_USE_SPELL, PLAYERHOOK_ON_GOSSIP_SELECT }) { }
 
     // Used instead of ItemScript::OnUse because only this hook gets the cast count.
     bool OnPlayerCanCastItemUseSpell(Player* player, Item* item, SpellCastTargets const& targets, uint8 castCount,
         uint32 /*glyphIndex*/) override
     {
-        Placeable const* placeable = FindPlaceable(item->GetEntry());
-        if (!placeable)
+        uint32 const entry = item->GetEntry();
+        bool const deed = LandPlots::IsDeedItem(entry);
+        bool const hammer = entry == LandPlots::BUILDER_HAMMER_ITEM;
+        if (!deed && !hammer && !LandPlots::FindPlaceable(entry))
             return true;
 
-        // Without an answer the client keeps the cast pending.
+        // Without an answer the client keeps the cast pending. The server never casts the spell.
         if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(item->GetTemplate()->Spells[0].SpellId))
             Spell::SendCastResult(player, spellInfo, castCount, SPELL_FAILED_DONT_REPORT);
 
-        Place(player, item, *placeable, targets);
+        if (deed)
+            OpenDeedMenu(player, item);
+        else if (hammer)
+            UseHammer(player, targets);
+        else if (targets.HasDst())
+        {
+            Defer([playerGuid = player->GetGUID(), itemGuid = item->GetGUID(), pos = Position(*targets.GetDstPos())]
+            {
+                if (Player* builder = ObjectAccessor::FindPlayer(playerGuid))
+                    if (Item* used = builder->GetItemByGuid(itemGuid))
+                        LandPlots::PlaceObject(builder, used, pos);
+            });
+        }
+
         return false;
     }
+
+    void OnPlayerGossipSelect(Player* player, uint32 menuId, uint32 sender, uint32 action) override
+    {
+        if (menuId != MENU_DEED)
+            return;
+
+        BuildState* state = GetState(player);
+        if (!LandPlots::CanManagePlot(player, state->MenuPlotId))
+        {
+            CloseGossipMenuFor(player);
+            return;
+        }
+
+        if (sender == SENDER_PAGE)
+        {
+            ShowObjectList(player, action);
+            return;
+        }
+
+        LandPlots::PlacedObject const* object = LandPlots::GetPlacedObject(action);
+        if (sender == SENDER_OBJECT || !object || object->plotId != state->MenuPlotId)
+        {
+            ShowObjectMenu(player, action);
+            return;
+        }
+
+        if (sender == SENDER_MOVE)
+        {
+            state->MovingObjectId = action;
+            CloseGossipMenuFor(player);
+            ChatHandler(player->GetSession()).PSendSysMessage(
+                "Use your Builder's Hammer and click where the {} should stand.", object->placeable->name);
+        }
+        else if (sender == SENDER_LEFT || sender == SENDER_RIGHT)
+        {
+            // Orientation grows counterclockwise, seen from above.
+            LandPlots::RotateObject(player, action, sender == SENDER_LEFT ? ROTATION_STEP : -ROTATION_STEP);
+            ShowObjectMenu(player, action);
+        }
+        else if (sender == SENDER_PICK_UP)
+        {
+            LandPlots::PickUpObject(player, action);
+            ShowObjectList(player, 0);
+        }
+    }
+};
+
+class placeable_items_world : public WorldScript
+{
+public:
+    placeable_items_world() : WorldScript("placeable_items_world",
+        { WORLDHOOK_ON_AFTER_CONFIG_LOAD, WORLDHOOK_ON_STARTUP, WORLDHOOK_ON_UPDATE }) { }
+
+    void OnAfterConfigLoad(bool /*reload*/) override
+    {
+        LandPlots::SetObjectLimit(sConfigMgr->GetOption<uint32>("LandPlots.ObjectLimit", 50));
+    }
+
+    void OnStartup() override { LandPlots::LoadPlacedObjects(); }
+
+    // Runs after all maps have updated.
+    void OnUpdate(uint32 /*diff*/) override
+    {
+        std::vector<std::function<void()>> actions;
+        {
+            std::lock_guard<std::mutex> guard(deferredLock);
+            actions.swap(deferred);
+        }
+
+        for (std::function<void()> const& action : actions)
+            action();
+    }
+};
+
+class placeable_creatures : public AllCreatureScript
+{
+public:
+    placeable_creatures() : AllCreatureScript("placeable_creatures") { }
+
+    void OnCreatureAddWorld(Creature* creature) override { LandPlots::OnPlacedSpawned(creature); }
+    void OnCreatureRemoveWorld(Creature* creature) override { LandPlots::OnPlacedRemoved(creature->GetGUID()); }
+};
+
+class placeable_gameobjects : public AllGameObjectScript
+{
+public:
+    placeable_gameobjects() : AllGameObjectScript("placeable_gameobjects") { }
+
+    void OnGameObjectAddWorld(GameObject* go) override { LandPlots::OnPlacedSpawned(go); }
+    void OnGameObjectRemoveWorld(GameObject* go) override { LandPlots::OnPlacedRemoved(go->GetGUID()); }
 };
 
 class go_placeable_object : public GameObjectScript
@@ -228,6 +314,10 @@ public:
 
     bool OnGossipHello(Player* player, GameObject* go) override
     {
+        uint32 const plotId = LandPlots::GetPlacedPlotId(go->GetGUID());
+        if (!plotId || !LandPlots::CanManagePlot(player, plotId))
+            return true;
+
         ClearGossipMenuFor(player);
         AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Pick it up", GOSSIP_SENDER_MAIN, ACTION_PICK_UP);
         SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, go->GetGUID());
@@ -238,34 +328,7 @@ public:
     {
         CloseGossipMenuFor(player);
         if (action == ACTION_PICK_UP)
-            PickUp(player, go->GetGUID());
-
-        return true;
-    }
-};
-
-class npc_placeable_smith : public CreatureScript
-{
-public:
-    npc_placeable_smith() : CreatureScript("npc_placeable_smith") { }
-
-    bool OnGossipHello(Player* player, Creature* creature) override
-    {
-        ClearGossipMenuFor(player);
-        AddGossipItemFor(player, GOSSIP_ICON_VENDOR, "Repair all my items", GOSSIP_SENDER_MAIN, ACTION_REPAIR);
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Pack up (take back as an item)", GOSSIP_SENDER_MAIN,
-            ACTION_PICK_UP);
-        SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, creature->GetGUID());
-        return true;
-    }
-
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
-    {
-        CloseGossipMenuFor(player);
-        if (action == ACTION_REPAIR)
-            player->DurabilityRepairAll(true, 1.0f, false);
-        else if (action == ACTION_PICK_UP)
-            PickUp(player, creature->GetGUID());
+            LandPlots::PickUpPlaced(player, go->GetGUID());
 
         return true;
     }
@@ -282,45 +345,37 @@ public:
         {
             { "pickup", HandlePickUpCommand, SEC_PLAYER, Console::No }
         };
+        // Merged with the "plot" commands of the plot editor.
+        static ChatCommandTable plotTable =
+        {
+            { "items", HandleItemsCommand, SEC_GAMEMASTER, Console::Yes }
+        };
         static ChatCommandTable commandTable =
         {
-            { "placed", placedTable }
+            { "placed", placedTable },
+            { "plot", plotTable }
         };
         return commandTable;
     }
 
-    // Takes back the nearest object of yours (in GM mode: of anyone). A house cannot be clicked.
+    // Takes back the nearest object of your plot. A house cannot be clicked.
     static bool HandlePickUpCommand(ChatHandler* handler)
     {
         Player* player = handler->GetPlayer();
-        ObjectGuid nearest;
-        float nearestDistance = MAX_PICKUP_DISTANCE;
-        {
-            std::lock_guard<std::mutex> guard(placedLock);
-            for (auto const& [guid, placed] : placedObjects)
-            {
-                if (placed.MapId != player->GetMapId())
-                    continue;
-
-                if (placed.Owner != player->GetGUID() && !player->IsGameMaster())
-                    continue;
-
-                float const distance = player->GetExactDist2d(placed.Pos);
-                if (distance > nearestDistance)
-                    continue;
-
-                nearest = guid;
-                nearestDistance = distance;
-            }
-        }
-
-        if (!nearest)
-        {
+        if (uint32 const objectId = LandPlots::FindNearestManaged(player, MAX_PICKUP_COMMAND_DISTANCE))
+            LandPlots::PickUpObject(player, objectId);
+        else
             handler->SendSysMessage("There is nothing of yours nearby.");
-            return true;
-        }
 
-        PickUp(player, nearest);
+        return true;
+    }
+
+    static bool HandleItemsCommand(ChatHandler* handler)
+    {
+        for (LandPlots::Placeable const& placeable : LandPlots::GetPlaceables())
+            handler->PSendSysMessage(".additem {} - {}", placeable.itemId, placeable.name);
+
+        handler->PSendSysMessage(".additem {} - Builder's Hammer", LandPlots::BUILDER_HAMMER_ITEM);
         return true;
     }
 };
@@ -328,7 +383,9 @@ public:
 void AddPlaceableScripts()
 {
     new placeable_items_player();
+    new placeable_items_world();
+    new placeable_creatures();
+    new placeable_gameobjects();
     new go_placeable_object();
-    new npc_placeable_smith();
     new placeable_commandscript();
 }

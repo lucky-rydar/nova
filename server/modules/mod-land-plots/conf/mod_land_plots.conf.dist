@@ -29,3 +29,9 @@ LandPlots.Price.Default = 1000000
 #        Optional price override for one plot, in copper.
 #
 # LandPlots.Price.1 = 2500000
+
+#    LandPlots.ObjectLimit
+#        How many objects (buildings, NPCs, furniture) one plot can hold.
+#        Default: 50
+
+LandPlots.ObjectLimit = 50

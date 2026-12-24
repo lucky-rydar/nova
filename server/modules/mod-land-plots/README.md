@@ -4,7 +4,7 @@ Land ownership and player trading for AzerothCore (WoW 3.3.5a). Server-side only
 the client needs no patch and no add-on, just a realmlist pointing at the server.
 
 **Status: prototype.** Admins create plots in game; players can preview them on the
-world map and they are marked in the world. Buying, vendors, fees and base building are not implemented.
+world map, buy them for gold and trade the deed.
 
 ## Build and install (Docker)
 
@@ -40,15 +40,19 @@ in the same folder, edit it, then run `.reload config`.
 
 ## In game
 
-- **Land Registry Clerk** (inside Stormwind City): marks a plot on your map.
-- **Plot sign**: shows the price and marks that plot.
+- **Land Registry Clerk** (inside Stormwind City): lists plots, marks one on your map, sells it for gold
+  and replaces a lost Builder's Hammer.
+- **Plot sign**: shows whether the plot is for sale, yours or owned, and marks it.
+- **Deed**: whoever has it in bags or bank owns the plot. In mail, on the auction house or in a guild
+  bank the plot is frozen. A destroyed deed puts the plot up for sale again (within a minute after the
+  character is saved). The client caches item names: delete its `Cache` folder if a deed shows an old one.
 - A beam runs along the plot boundary on the ground or water surface.
   Short ticks point into the plot.
 - A message appears when you enter or leave a plot.
 
 | Command | Effect |
 |---|---|
-| `.plot list` | All plots and prices |
+| `.plot list` | All plots, their status and prices |
 | `.plot show <id>` | Adds the plot's map quest |
 | `.plot hide` | Removes all land map quests |
 | `.plot where` | Your position and the plot you stand in |
@@ -62,7 +66,8 @@ in the same folder, edit it, then run `.reload config`.
 | `.plot undo` | Removes the last corner |
 | `.plot cancel` | Discards the draft (so does logging out) |
 | `.plot save` | Checks the draft and activates it at once |
-| `.plot delete <id>` | Removes a plot |
+| `.plot delete <id> [force]` | Removes a plot; `force` if it is owned or built on |
+| `.plot deed <id>` | Gives the selected player (or you) a new deed; the old one becomes void |
 
 Walk the boundary in order. The sign is placed near the first corner. A plot has 3 to 32
 corners, sides of at least 3 yards, 100 to 250000 square yards, at most 600 yards across

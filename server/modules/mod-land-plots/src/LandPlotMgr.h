@@ -53,7 +53,8 @@ namespace LandPlots
         std::string UndoDraftPoint(Player* player);
         std::string CancelDraft(ObjectGuid guid);
         std::string SaveDraft(Player* player);
-        std::string DeletePlot(uint32 id);
+        // An owned or built-on plot is deleted only with force.
+        std::string DeletePlot(uint32 id, bool force);
 
     private:
         struct Draft

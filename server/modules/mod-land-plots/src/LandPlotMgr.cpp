@@ -3,6 +3,8 @@
 #include "Config.h"
 #include "CreatureData.h"
 #include "DatabaseEnv.h"
+#include "LandBuild.h"
+#include "LandDeed.h"
 #include "LandPlotLayout.h"
 #include "LandPlotRules.h"
 #include "LandPlotZones.h"
@@ -113,6 +115,8 @@ namespace LandPlots
         SyncQuestPoi();
         for (auto const& [id, plot] : _plots)
             SpawnPlot(plot);
+
+        LoadDeeds();
 
         LOG_INFO("server.loading", ">> mod-land-plots: loaded {} plots", _plots.size());
     }
@@ -339,13 +343,14 @@ namespace LandPlots
         _plots[id] = plot;
         LoadConfig();    // sets the price
         SpawnPlot(_plots[id]);
+        NameDeed(_plots[id]);
         SyncQuestPoi();
 
         return Acore::StringFormat("Saved plot {} ({}).{}", id, plot.name,
             DescribeServiceNpcs(plot.mapId, plot.corners));
     }
 
-    std::string PlotMgr::DeletePlot(uint32 id)
+    std::string PlotMgr::DeletePlot(uint32 id, bool force)
     {
         auto const itr = _plots.find(id);
         if (itr == _plots.end())
@@ -354,6 +359,13 @@ namespace LandPlots
         std::string const name = itr->second.name;
         uint32 const questId = itr->second.questId;
 
+        uint32 const objects = CountPlotObjects(id);
+        if (!force && (IsPlotSold(id) || objects))
+            return Acore::StringFormat("Plot {} ({}) is {} and has {} placed object(s). Use .plot delete {} force "
+                "to delete it anyway.", id, name, IsPlotSold(id) ? "owned" : "not owned", objects, id);
+
+        RemovePlotObjects(id);
+        ForgetDeed(id);    // while the plot still exists
         CharacterDatabase.DirectExecute("DELETE FROM mod_land_plot WHERE id = {}", id);
         DespawnMarkers(_markers[id], _beaconLinks);
         _markers.erase(id);

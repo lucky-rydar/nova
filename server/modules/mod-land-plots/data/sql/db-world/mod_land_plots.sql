@@ -51,20 +51,22 @@ SELECT 900001, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE
 -- The sign of every plot; the server knows which plot each spawned sign belongs to.
 DELETE FROM `gameobject_template` WHERE `entry` = 900100;
 INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `ScriptName`) VALUES
-(900100, 10, 6134, 'For Sale', 1, 'go_land_plot_sign');
+(900100, 10, 6134, 'Land Sign', 1, 'go_land_plot_sign');
 
 -- The clerk inside Stormwind City.
 INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`)
 VALUES (6000000, 900000, 0, -8925.247, 605.193, 99.52, 1.478, 120);
 
-DELETE FROM `npc_text` WHERE `ID` IN (900000, 900001);
+DELETE FROM `npc_text` WHERE `ID` IN (900000, 900001, 900002);
 INSERT INTO `npc_text` (`ID`, `text0_0`, `text0_1`, `Probability0`) VALUES
-(900000, 'Land is for sale. Which plot would you like to see on your map?',
-  'Land is for sale. Which plot would you like to see on your map?', 1),
-(900001, 'This land is for sale.', 'This land is for sale.', 1);
+(900000, 'Welcome to the Land Registry. Which plot interests you?',
+  'Welcome to the Land Registry. Which plot interests you?', 1),
+(900001, 'This land is for sale.', 'This land is for sale.', 1),
+(900002, 'This land has an owner.', 'This land has an owner.', 1);
 
 DELETE FROM `command` WHERE `name` IN ('plot where', 'plot list', 'plot show', 'plot hide', 'plot create',
-  'plot point', 'plot undo', 'plot cancel', 'plot save', 'plot delete');
+  'plot point', 'plot undo', 'plot cancel', 'plot save', 'plot delete',
+  'plot deed');
 INSERT INTO `command` (`name`, `security`, `help`) VALUES
 ('plot where', 0, 'Syntax: .plot where. Shows your position and the plot you stand in.'),
 ('plot list', 0, 'Syntax: .plot list. Lists all plots.'),
@@ -75,4 +77,5 @@ INSERT INTO `command` (`name`, `security`, `help`) VALUES
 ('plot undo', 2, 'Syntax: .plot undo. Removes the last corner of the draft.'),
 ('plot cancel', 2, 'Syntax: .plot cancel. Discards the draft.'),
 ('plot save', 2, 'Syntax: .plot save. Checks the draft and makes it a plot.'),
-('plot delete', 2, 'Syntax: .plot delete #id. Removes a plot.');
+('plot delete', 2, 'Syntax: .plot delete #id [force]. Removes a plot; force if it is owned or built on.'),
+('plot deed', 2, 'Syntax: .plot deed #id. Gives the selected player a new deed, voiding the old one.');
