@@ -28,3 +28,8 @@ No owner-set prices or commissions, no goods trading, no dungeon loot, no conque
 - Smith (creature 900200): normal repair. Innkeeper (900201): a long free buff. Porter (900202): free teleport
   to the faction capital.
 - Anyone may use them; while the plot is frozen they refuse. Their menu also offers "Pack up" to the deed holder.
+
+## Status (2026-12-24)
+Built. Checked in the client: purchase with deed and hammer, placing, deed menu, rotate, move, persistence over a
+restart, all furniture, innkeeper, porter, pick up, release of a destroyed deed. Not checked: deed transfer by trade,
+mail or auction, placement refusal at the border, smith repair, `.plot delete ... force`.
