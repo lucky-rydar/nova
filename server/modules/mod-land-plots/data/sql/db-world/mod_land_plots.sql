@@ -53,7 +53,7 @@ DELETE FROM `gameobject_template` WHERE `entry` = 900100;
 INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `ScriptName`) VALUES
 (900100, 10, 6134, 'For Sale', 1, 'go_land_plot_sign');
 
--- The clerk by the road from Stormwind to Goldshire.
+-- The clerk inside Stormwind City.
 INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`)
 VALUES (6000000, 900000, 0, -8925.247, 605.193, 99.52, 1.478, 120);
 
