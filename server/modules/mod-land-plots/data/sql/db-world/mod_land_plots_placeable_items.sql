@@ -85,3 +85,8 @@ DELETE FROM `command` WHERE `name` IN ('placed pickup', 'plot items');
 INSERT INTO `command` (`name`, `security`, `help`) VALUES
 ('placed pickup', 0, 'Syntax: .placed pickup\nTakes back the nearest object built on your plot.'),
 ('plot items', 2, 'Syntax: .plot items\nLists the ids of the items that can be built on a plot.');
+
+-- Some old ids are currency tokens or profession goods; ours must stay in ordinary bags.
+UPDATE `item_template` SET `BagFamily` = 0
+WHERE `entry` IN (4579, 3503, 4486, 42590, 32618, 32551, 32553, 45029, 32554, 32555, 32552, 5438, 23418, 23364, 41749,
+  4618);
