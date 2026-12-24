@@ -1,14 +1,10 @@
 // Standalone test, no server needed: tests/run.sh
 // (.cxx on purpose: the core compiles every .cpp found in a module folder.)
 #include "LandPolygon.h"
-#include <cstdio>
+#include "check.h"
 
 using LandPlots::Contains;
 using LandPlots::Polygon;
-
-static int failures = 0;
-
-#define CHECK(expr) do { if (!(expr)) { std::printf("FAIL line %d: %s\n", __LINE__, #expr); ++failures; } } while (0)
 
 int main()
 {
@@ -38,6 +34,38 @@ int main()
     CHECK(!Contains(Polygon{}, { 0, 0 }));
     CHECK(!Contains(Polygon{ { 0, 0 }, { 10, 10 } }, { 5, 5 }));
 
-    std::printf(failures ? "%d check(s) failed\n" : "all polygon checks passed\n", failures);
-    return failures ? 1 : 0;
+    using LandPlots::Area;
+    using LandPlots::IsSimple;
+    using LandPlots::Overlaps;
+    using LandPlots::Perimeter;
+    using LandPlots::SegmentsIntersect;
+
+    CHECK(SegmentsIntersect({ 0, 0 }, { 10, 10 }, { 0, 10 }, { 10, 0 }));
+    CHECK(SegmentsIntersect({ 0, 0 }, { 10, 0 }, { 5, 0 }, { 5, 5 }));    // touching
+    CHECK(SegmentsIntersect({ 0, 0 }, { 10, 0 }, { 5, 0 }, { 15, 0 }));   // collinear overlap
+    CHECK(!SegmentsIntersect({ 0, 0 }, { 10, 0 }, { 11, 0 }, { 15, 0 }));
+    CHECK(!SegmentsIntersect({ 0, 0 }, { 10, 0 }, { 0, 1 }, { 10, 1 }));
+
+    CHECK(Area(square) == 10000);
+    CHECK(Area(reversed) == 10000);
+    CHECK(Area(ell) == 300);
+    CHECK(Perimeter(square) == 400);
+
+    CHECK(IsSimple(square));
+    CHECK(IsSimple(ell));
+    CHECK(!IsSimple(Polygon{ { 0, 0 }, { 10, 10 }, { 10, 0 }, { 0, 10 } }));             // bow tie
+    CHECK(!IsSimple(Polygon{ { 0, 0 }, { 10, 0 }, { 5, 0 } }));                          // folds back
+    CHECK(!IsSimple(Polygon{ { 0, 0 }, { 10, 0 }, { 10, 10 }, { 5, 0 }, { 0, 10 } }));   // vertex on an edge
+    CHECK(!IsSimple(Polygon{ { 0, 0 }, { 10, 0 }, { 10, 0 }, { 0, 10 } }));              // repeated point
+    CHECK(!IsSimple(Polygon{ { 0, 0 }, { 10, 0 } }));
+
+    CHECK(Overlaps(square, { { -50, 50 }, { -50, 150 }, { 50, 150 }, { 50, 50 } }));     // crossing
+    CHECK(Overlaps(square, { { -60, 40 }, { -60, 60 }, { -40, 60 }, { -40, 40 } }));     // inside
+    CHECK(Overlaps({ { -60, 40 }, { -60, 60 }, { -40, 60 }, { -40, 40 } }, square));     // around
+    CHECK(Overlaps(square, square));
+    CHECK(Overlaps(square, { { 0, 0 }, { 0, 100 }, { 50, 100 }, { 50, 0 } }));           // shared edge
+    CHECK(!Overlaps(square, { { 1, 0 }, { 1, 100 }, { 50, 100 }, { 50, 0 } }));
+    CHECK(!Overlaps(ell, { { 12, 12 }, { 12, 20 }, { 20, 20 }, { 20, 12 } }));           // in the notch
+
+    return Report("polygon");
 }

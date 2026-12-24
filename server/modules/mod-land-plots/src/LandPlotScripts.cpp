@@ -20,11 +20,12 @@ namespace
     constexpr uint32 NPC_TEXT_REGISTRY = 900000;
     constexpr uint32 NPC_TEXT_SIGN = 900001;
 
-    constexpr uint32 SENDER_SHOW = 1;
+    constexpr uint32 SENDER_SHOW = 1;    // action: plot id
     constexpr uint32 SENDER_HIDE = 2;
+    constexpr uint32 SENDER_PAGE = 3;    // action: number of plots to skip
 
-    // gameobject_template.entry of a plot sign is SIGN_ENTRY_BASE + plot id.
-    constexpr uint32 SIGN_ENTRY_BASE = 900100;
+    // A gossip menu holds 32 items at most.
+    constexpr uint32 PLOTS_PER_PAGE = 25;
 
     constexpr uint32 PRESENCE_CHECK_MS = 500;
 
@@ -59,7 +60,12 @@ public:
 class land_plots_player : public PlayerScript
 {
 public:
-    land_plots_player() : PlayerScript("land_plots_player", { PLAYERHOOK_ON_UPDATE }) { }
+    land_plots_player() : PlayerScript("land_plots_player",
+        { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_LOGOUT, PLAYERHOOK_ON_UPDATE }) { }
+
+    void OnPlayerLogin(Player* player) override { LandPlots::RemoveStaleQuests(player); }
+
+    void OnPlayerLogout(Player* player) override { sLandPlotMgr->CancelDraft(player->GetGUID()); }
 
     void OnPlayerUpdate(Player* player, uint32 diff) override
     {
@@ -104,32 +110,59 @@ public:
 
     bool OnGossipHello(Player* player, Creature* creature) override
     {
-        ClearGossipMenuFor(player);
-        if (sLandPlotMgr->IsEnabled())
-        {
-            for (auto const& [id, plot] : sLandPlotMgr->GetPlots())
-                AddGossipItemFor(player, GOSSIP_ICON_CHAT,
-                    Acore::StringFormat("Show {} on my map ({})", plot.name, FormatMoney(plot.price)),
-                    SENDER_SHOW, plot.questId);
-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Remove all land maps from my quest log", SENDER_HIDE, 0);
-        }
-
-        SendGossipMenuFor(player, NPC_TEXT_REGISTRY, creature);
+        ShowMenu(player, creature, 0);
         return true;
     }
 
-    bool OnGossipSelect(Player* player, Creature* /*creature*/, uint32 sender, uint32 action) override
+    bool OnGossipSelect(Player* player, Creature* creature, uint32 sender, uint32 action) override
     {
+        if (sender == SENDER_PAGE && sLandPlotMgr->IsEnabled())
+        {
+            ShowMenu(player, creature, action);
+            return true;
+        }
+
         CloseGossipMenuFor(player);
         if (!sLandPlotMgr->IsEnabled())
             return true;
 
         if (sender == SENDER_SHOW)
-            LandPlots::ShowQuest(player, action);
+        {
+            if (LandPlots::Plot const* plot = sLandPlotMgr->GetPlot(action))
+                LandPlots::ShowQuest(player, *plot);
+        }
         else if (sender == SENDER_HIDE)
             LandPlots::HideQuests(player);
 
         return true;
+    }
+
+private:
+    static void ShowMenu(Player* player, Creature* creature, uint32 skip)
+    {
+        ClearGossipMenuFor(player);
+        if (sLandPlotMgr->IsEnabled())
+        {
+            uint32 index = 0;
+            for (auto const& [id, plot] : sLandPlotMgr->GetPlots())
+            {
+                if (index >= skip && index < skip + PLOTS_PER_PAGE)
+                    AddGossipItemFor(player, GOSSIP_ICON_CHAT,
+                        Acore::StringFormat("Show {} on my map ({})", plot.name, FormatMoney(plot.price)),
+                        SENDER_SHOW, id);
+                ++index;
+            }
+
+            if (index > skip + PLOTS_PER_PAGE)
+                AddGossipItemFor(player, GOSSIP_ICON_CHAT, "More plots", SENDER_PAGE, skip + PLOTS_PER_PAGE);
+
+            if (skip)
+                AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Back to the first plots", SENDER_PAGE, 0);
+
+            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Remove all land maps from my quest log", SENDER_HIDE, 0);
+        }
+
+        SendGossipMenuFor(player, NPC_TEXT_REGISTRY, creature);
     }
 };
 
@@ -185,14 +218,14 @@ public:
 
     bool OnGossipHello(Player* player, GameObject* go) override
     {
-        LandPlots::Plot const* plot = sLandPlotMgr->GetPlot(go->GetEntry() - SIGN_ENTRY_BASE);
+        LandPlots::Plot const* plot = sLandPlotMgr->GetPlotBySign(go->GetSpawnId());
         if (!plot || !sLandPlotMgr->IsEnabled())
             return true;
 
         ClearGossipMenuFor(player);
         ChatHandler chat(player->GetSession());
         chat.PSendSysMessage("{}: not owned yet, price {}.", plot->name, FormatMoney(plot->price));
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Show this plot on my map", SENDER_SHOW, plot->questId);
+        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Show this plot on my map", SENDER_SHOW, plot->id);
         SendGossipMenuFor(player, NPC_TEXT_SIGN, go->GetGUID());
         return true;
     }
@@ -200,8 +233,9 @@ public:
     bool OnGossipSelect(Player* player, GameObject* /*go*/, uint32 sender, uint32 action) override
     {
         CloseGossipMenuFor(player);
-        if (sender == SENDER_SHOW && sLandPlotMgr->IsEnabled())
-            LandPlots::ShowQuest(player, action);
+        LandPlots::Plot const* plot = sLandPlotMgr->GetPlot(action);
+        if (plot && sender == SENDER_SHOW && sLandPlotMgr->IsEnabled())
+            LandPlots::ShowQuest(player, *plot);
 
         return true;
     }
@@ -216,10 +250,16 @@ public:
     {
         static ChatCommandTable plotTable =
         {
-            { "where", HandleWhere, SEC_PLAYER, Console::No },
-            { "list",  HandleList,  SEC_PLAYER, Console::Yes },
-            { "show",  HandleShow,  SEC_PLAYER, Console::No },
-            { "hide",  HandleHide,  SEC_PLAYER, Console::No },
+            { "where",  HandleWhere,  SEC_PLAYER, Console::No },
+            { "list",   HandleList,   SEC_PLAYER, Console::Yes },
+            { "show",   HandleShow,   SEC_PLAYER, Console::No },
+            { "hide",   HandleHide,   SEC_PLAYER, Console::No },
+            { "create", HandleCreate, SEC_GAMEMASTER, Console::No },
+            { "point",  HandlePoint,  SEC_GAMEMASTER, Console::No },
+            { "undo",   HandleUndo,   SEC_GAMEMASTER, Console::No },
+            { "cancel", HandleCancel, SEC_GAMEMASTER, Console::No },
+            { "save",   HandleSave,   SEC_GAMEMASTER, Console::No },
+            { "delete", HandleDelete, SEC_GAMEMASTER, Console::Yes },
         };
 
         static ChatCommandTable commandTable =
@@ -257,7 +297,7 @@ public:
             return true;
         }
 
-        LandPlots::ShowQuest(handler->GetPlayer(), plot->questId);
+        LandPlots::ShowQuest(handler->GetPlayer(), *plot);
         return true;
     }
 
@@ -265,6 +305,42 @@ public:
     {
         uint32 const removed = LandPlots::HideQuests(handler->GetPlayer());
         handler->PSendSysMessage("Removed {} land map(s) from your quest log.", removed);
+        return true;
+    }
+
+    static bool HandleCreate(ChatHandler* handler, Tail name)
+    {
+        handler->SendSysMessage(sLandPlotMgr->CreateDraft(handler->GetPlayer(), std::string(name)));
+        return true;
+    }
+
+    static bool HandlePoint(ChatHandler* handler)
+    {
+        handler->SendSysMessage(sLandPlotMgr->AddDraftPoint(handler->GetPlayer()));
+        return true;
+    }
+
+    static bool HandleUndo(ChatHandler* handler)
+    {
+        handler->SendSysMessage(sLandPlotMgr->UndoDraftPoint(handler->GetPlayer()));
+        return true;
+    }
+
+    static bool HandleCancel(ChatHandler* handler)
+    {
+        handler->SendSysMessage(sLandPlotMgr->CancelDraft(handler->GetPlayer()->GetGUID()));
+        return true;
+    }
+
+    static bool HandleSave(ChatHandler* handler)
+    {
+        handler->SendSysMessage(sLandPlotMgr->SaveDraft(handler->GetPlayer()));
+        return true;
+    }
+
+    static bool HandleDelete(ChatHandler* handler, uint32 plotId)
+    {
+        handler->SendSysMessage(sLandPlotMgr->DeletePlot(plotId));
         return true;
     }
 };

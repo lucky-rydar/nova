@@ -5,6 +5,7 @@
 #ifndef MOD_LAND_PLOTS_POLYGON_H
 #define MOD_LAND_PLOTS_POLYGON_H
 
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -49,6 +50,88 @@ namespace LandPlots
         }
 
         return inside;
+    }
+
+    // Which side of the line a-b the point is on: 1, -1, or 0 when on the line.
+    inline int Side(Point const& a, Point const& b, Point const& p)
+    {
+        double const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        return cross > 1e-6 ? 1 : (cross < -1e-6 ? -1 : 0);
+    }
+
+    // True if the segments a-b and c-d cross or touch.
+    inline bool SegmentsIntersect(Point const& a, Point const& b, Point const& c, Point const& d)
+    {
+        if (IsOnSegment(c, a, b) || IsOnSegment(d, a, b) || IsOnSegment(a, c, d) || IsOnSegment(b, c, d))
+            return true;
+
+        return Side(a, b, c) * Side(a, b, d) < 0 && Side(c, d, a) * Side(c, d, b) < 0;
+    }
+
+    inline double Area(Polygon const& polygon)
+    {
+        double twice = 0;
+        for (std::size_t i = 0; i < polygon.size(); ++i)
+        {
+            Point const& a = polygon[i];
+            Point const& b = polygon[(i + 1) % polygon.size()];
+            twice += a.x * b.y - b.x * a.y;
+        }
+
+        return std::fabs(twice) / 2;
+    }
+
+    inline double Perimeter(Polygon const& polygon)
+    {
+        double length = 0;
+        for (std::size_t i = 0; i < polygon.size(); ++i)
+        {
+            Point const& a = polygon[i];
+            Point const& b = polygon[(i + 1) % polygon.size()];
+            length += std::hypot(b.x - a.x, b.y - a.y);
+        }
+
+        return length;
+    }
+
+    // True if no two edges cross or touch, apart from neighbours meeting in their shared corner.
+    inline bool IsSimple(Polygon const& polygon)
+    {
+        std::size_t const n = polygon.size();
+        if (n < 3)
+            return false;
+
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            Point const& a = polygon[i];
+            Point const& b = polygon[(i + 1) % n];
+            Point const& next = polygon[(i + 2) % n];
+
+            // Neighbour edges must not fold back onto each other (also catches repeated points).
+            if (IsOnSegment(next, a, b) || IsOnSegment(a, b, next))
+                return false;
+
+            for (std::size_t j = i + 2; j < n; ++j)
+                if ((j + 1) % n != i && SegmentsIntersect(a, b, polygon[j], polygon[(j + 1) % n]))
+                    return false;
+        }
+
+        return true;
+    }
+
+    // True if the polygons share any point, including a touching edge or corner.
+    inline bool Overlaps(Polygon const& first, Polygon const& second)
+    {
+        if (first.size() < 3 || second.size() < 3)
+            return false;
+
+        for (std::size_t i = 0; i < first.size(); ++i)
+            for (std::size_t j = 0; j < second.size(); ++j)
+                if (SegmentsIntersect(first[i], first[(i + 1) % first.size()],
+                    second[j], second[(j + 1) % second.size()]))
+                    return true;
+
+        return Contains(first, second[0]) || Contains(second, first[0]);
     }
 }
 

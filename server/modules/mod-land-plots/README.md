@@ -3,8 +3,8 @@
 Land ownership and player trading for AzerothCore (WoW 3.3.5a). Server-side only:
 the client needs no patch and no add-on, just a realmlist pointing at the server.
 
-**Status: stage 1 (prototype).** Plots can be previewed on the world map and are
-marked in the world. Buying, vendors, fees and base building are not implemented.
+**Status: prototype.** Admins create plots in game; players can preview them on the
+world map and they are marked in the world. Buying, vendors, fees and base building are not implemented.
 
 ## Build and install (Docker)
 
@@ -53,11 +53,33 @@ in the same folder, edit it, then run `.reload config`.
 | `.plot hide` | Removes all land map quests |
 | `.plot where` | Your position and the plot you stand in |
 
+## Creating plots (GM)
+
+| Command | Effect |
+|---|---|
+| `.plot create <name>` | Starts a draft |
+| `.plot point` | Adds a corner where you stand; the boundary preview appears in the world |
+| `.plot undo` | Removes the last corner |
+| `.plot cancel` | Discards the draft (so does logging out) |
+| `.plot save` | Checks the draft and activates it at once |
+| `.plot delete <id>` | Removes a plot |
+
+Walk the boundary in order. The sign is placed near the first corner. A plot has 3 to 32
+corners, sides of at least 3 yards, 100 to 250000 square yards, at most 600 yards across
+and 2400 around. It may not cross itself or touch another plot, and needs a zone with a
+world map (no instances). There can be 100 plots. Saving warns about quest givers and
+vendors inside.
+
+Plots are stored in the characters database (`mod_land_plot`), so reapplying world SQL
+keeps them. The quest POI and the world markers are derived from that table by the server;
+markers are never written to the `creature` or `gameobject` tables. Edits made to the
+table by hand take effect after a restart.
+
 ## How the map highlight works
 
-Each plot has a quest that can never be completed. Its `quest_poi_points` rows
-are the polygon the client draws, and the server reads the same rows to decide
-whether a position is inside the plot.
+Each plot gets one of 100 pre-made quests that can never be completed. The server
+writes the plot's corners to `quest_poi_points`, which is the polygon the client draws,
+and uses the same corners to decide whether a position is inside the plot.
 
 Checked with a real 3.3.5a client:
 
@@ -73,23 +95,13 @@ Limits of the technique:
 
 - The area is visible only while the quest is in the log (25 quests at most).
 - The colour cannot be changed.
-- The client caches quest data. After changing a polygon: `.reload quest_poi`,
-  close the game, delete the client's `Cache` folder.
-
-## Adding or moving plots
-
-Edit `PLOTS` in `tools/gen_world_sql.py`, then:
-
-```sh
-docker cp ac-client-data-init:/azerothcore/env/dist/data/maps /tmp/maps
-tools/gen_world_sql.py --maps /tmp/maps
-docker compose up -d --build
-```
+- The client caches quest data. A new plot can reuse the quest of a deleted one; if the
+  map shows the old shape, close the game and delete the client's `Cache` folder.
 
 ## Tests
 
 ```sh
-tests/run.sh                                  # polygon geometry, no server needed
+tests/run.sh                                  # geometry, plot rules and marker layout, no server needed
 python3 tools/smoke_client.py --selftest      # protocol math of the test client
 ```
 
