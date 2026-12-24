@@ -23,25 +23,8 @@ namespace LandPlots
 {
     namespace
     {
-        // Ids are unused items the client already knows, see mod_land_plots_placeable_items.sql.
-        constexpr Placeable PLACEABLES[] =
-        {
-            { 4579,  false, 900200, 4.5f,  "tent" },
-            { 3503,  false, 900201, 12.0f, "farmhouse" },
-            { 4486,  true,  900200, 1.0f,  "smith" },
-            { 42590, true,  900201, 1.0f,  "innkeeper" },
-            { 32618, true,  900202, 1.0f,  "porter" },
-            { 32551, false, 900202, 2.0f,  "table" },
-            { 32553, false, 900203, 1.0f,  "chair" },
-            { 45029, false, 900204, 2.0f,  "bench" },
-            { 32554, false, 900205, 3.0f,  "bed" },
-            { 32555, false, 900206, 1.5f,  "bookshelf" },
-            { 32552, false, 900207, 1.0f,  "crate" },
-            { 5438,  false, 900208, 0.5f,  "barrel" },
-            { 23418, false, 900209, 1.5f,  "campfire" },
-            { 23364, false, 900210, 1.5f,  "lamp post" },
-            { 41749, false, 900211, 1.5f,  "banner" }
-        };
+        // Read once at startup, before anything can use it.
+        std::vector<Placeable> placeables;
 
         // The ground circle reaches 25 yards, plus some slack.
         constexpr float MAX_PLACE_DISTANCE = 35.0f;
@@ -136,7 +119,7 @@ namespace LandPlots
                 !Acore::IsValidMapCoord(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ()))
                 return "You cannot place this here.";
 
-            if (player->GetExactDist(&pos) > MAX_PLACE_DISTANCE)
+            if (!player->IsGameMaster() && player->GetExactDist(&pos) > MAX_PLACE_DISTANCE)
                 return "That spot is too far away.";
 
             Plot const* plot = sLandPlotMgr->IsEnabled()
@@ -147,7 +130,7 @@ namespace LandPlots
             if (!CanManagePlot(player, plot->id))
                 return "Only the holder of the deed may build on this plot.";
 
-            if (!ContainsCircle(plot->corners, { pos.GetPositionX(), pos.GetPositionY() }, placeable.radius))
+            if (!player->IsGameMaster() && !ContainsCircle(plot->corners, { pos.GetPositionX(), pos.GetPositionY() }, placeable.radius))
                 return "Too close to the boundary: the whole object must be inside the plot.";
 
             plotId = plot->id;
@@ -185,14 +168,32 @@ namespace LandPlots
         }
     }
 
+    void LoadPlaceables()
+    {
+        QueryResult result = WorldDatabase.Query(
+            "SELECT `item_id`, `creature`, `entry`, `radius`, `name` FROM `mod_land_placeable` ORDER BY `entry`");
+        if (!result)
+        {
+            LOG_ERROR("module", "mod-land-plots: nothing to build. Is the module's world SQL applied?");
+            return;
+        }
+
+        do
+        {
+            Field* fields = result->Fetch();
+            placeables.push_back({ fields[0].Get<uint32>(), fields[1].Get<bool>(), fields[2].Get<uint32>(),
+                fields[3].Get<float>(), fields[4].Get<std::string>() });
+        } while (result->NextRow());
+    }
+
     std::span<Placeable const> GetPlaceables()
     {
-        return PLACEABLES;
+        return placeables;
     }
 
     Placeable const* FindPlaceable(uint32 itemId)
     {
-        for (Placeable const& placeable : PLACEABLES)
+        for (Placeable const& placeable : placeables)
             if (placeable.itemId == itemId)
                 return &placeable;
 
@@ -289,7 +290,7 @@ namespace LandPlots
             return;
         }
 
-        if (CountPlotObjects(plotId) >= objectLimit)
+        if (!player->IsGameMaster() && CountPlotObjects(plotId) >= objectLimit)
         {
             Tell(player, "This plot cannot hold more objects.");
             return;
@@ -417,7 +418,7 @@ namespace LandPlots
         // Matched by entry: a new spawn is created before Spawn learns its spawn id.
         bool Register(bool isCreature, uint32 entry, ObjectGuid guid, ObjectGuid::LowType spawnId)
         {
-            bool const ours = std::any_of(std::begin(PLACEABLES), std::end(PLACEABLES),
+            bool const ours = std::any_of(placeables.begin(), placeables.end(),
                 [=](Placeable const& p) { return p.creature == isCreature && p.entry == entry; });
             if (!ours || !spawnId)
                 return false;

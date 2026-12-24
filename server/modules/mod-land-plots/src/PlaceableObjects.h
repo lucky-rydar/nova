@@ -11,6 +11,7 @@
 #include "LandBuild.h"
 #include "Position.h"
 #include <span>
+#include <string>
 #include <vector>
 
 class Creature;
@@ -26,7 +27,7 @@ namespace LandPlots
         bool creature;
         uint32 entry;       // creature_template or gameobject_template entry
         float radius;       // footprint in yards
-        char const* name;
+        std::string name;
     };
 
     struct PlacedObject
@@ -39,6 +40,8 @@ namespace LandPlots
         ObjectGuid::LowType spawnId = 0;
     };
 
+    // Reads the catalogue from the world database. Call before LoadPlacedObjects.
+    void LoadPlaceables();
     [[nodiscard]] std::span<Placeable const> GetPlaceables();
     [[nodiscard]] Placeable const* FindPlaceable(uint32 itemId);
 

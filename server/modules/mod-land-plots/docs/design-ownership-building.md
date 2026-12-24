@@ -23,6 +23,10 @@ No owner-set prices or commissions, no goods trading, no dungeon loot, no conque
   up and down and turned clockwise or counterclockwise, in small, medium or large steps, brought in front of the player, or picked up.
   Directions are relative to where the character faces. There is no separate tool. NPCs have no up/down:
   the client draws them on the floor, and moving one snaps it to the floor.
+- The catalogue is the world table `mod_land_placeable`; every object is decoration (no clicking, no sitting).
+  GMs in GM mode may place inside a plot regardless of size, distance and object limit.
+  Left out after looking at them in the client: Draenei hut (display 7667, crashes the client), the broken
+  house, gryphon aviary, elven tents, horde lantern, smithy hearth, Tuskarr statue, great dream tree.
 - Items: tent, house, smith, innkeeper, porter and a set of furniture. GMs add them with `.additem`;
   `.plot items` (GM) lists ids.
 

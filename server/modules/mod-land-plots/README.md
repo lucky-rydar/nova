@@ -43,6 +43,10 @@ in the same folder, edit it, then run `.reload config`.
 - **Land Registry Clerk** (inside Stormwind City): lists plots, marks one on your map and sells it for gold.
 - **Building**: right click a placeable item and click the ground. Right click the deed to move, turn,
   raise, lower or pick up what stands on the plot. Directions are relative to where your character faces.
+- **Catalogue**: about 150 buildings and decorations, listed in the world table `mod_land_placeable`
+  (`data/sql/db-world/mod_land_plots_catalogue.sql`). To remove one, delete its row there and restart.
+  They are pure decoration: nothing but the service NPCs can be clicked. In GM mode you can put them
+  anywhere inside a plot, ignoring size, distance and the object limit.
 - **Plot sign**: shows whether the plot is for sale, yours or owned, and marks it.
 - **Deed**: whoever has it in bags or bank owns the plot. In mail, on the auction house or in a guild
   bank the plot is frozen. A destroyed deed puts the plot up for sale again (within a minute after the

@@ -51,23 +51,6 @@ INSERT INTO `npc_text` (`ID`, `text0_0`, `text0_1`, `Probability0`) VALUES
 (900211, 'Directions are yours: forward is where your character is facing.',
   'Directions are yours: forward is where your character is facing.', 1);
 
--- Displays that stock data spawns. Chairs and benches (type 7): Data0 seats, Data1 height.
--- Campfire (type 8): spell focus 4 (cooking fire) within 10 yards.
-DELETE FROM `gameobject_template` WHERE `entry` BETWEEN 900200 AND 900211;
-INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `Data0`, `Data1`, `ScriptName`) VALUES
-(900200, 10, 7211, 'Tent', 1, 0, 0, 'go_placeable_object'),
-(900201, 14, 7465, 'Farmhouse', 1, 0, 0, ''),
-(900202, 5, 221, 'Table', 1, 0, 0, ''),
-(900203, 7, 39, 'Chair', 1, 1, 1, ''),
-(900204, 7, 603, 'Bench', 1, 4, 2, ''),
-(900205, 5, 392, 'Bed', 0.86, 0, 0, ''),
-(900206, 5, 188, 'Bookshelf', 1, 0, 0, ''),
-(900207, 5, 31, 'Crate', 1, 0, 0, ''),
-(900208, 5, 32, 'Barrel', 1, 0, 0, ''),
-(900209, 8, 192, 'Campfire', 1, 4, 10, ''),
-(900210, 5, 8091, 'Lamp Post', 1, 0, 0, ''),
-(900211, 5, 6091, 'Banner', 1, 0, 0, '');
-
 DELETE FROM `creature_template` WHERE `entry` = 900200;
 INSERT INTO `creature_template` (`entry`, `name`, `subname`, `minlevel`, `maxlevel`, `faction`, `npcflag`, `unit_class`,
   `unit_flags`, `flags_extra`, `ScriptName`) VALUES

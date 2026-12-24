@@ -25,7 +25,6 @@
 #include "Config.h"
 #include "Creature.h"
 #include "GameObject.h"
-#include "GameObjectScript.h"
 #include "Item.h"
 #include "LandDeed.h"
 #include "LandPlotMgr.h"
@@ -82,8 +81,6 @@ namespace
 
     // A gossip menu holds 32 items at most.
     constexpr uint32 OBJECTS_PER_PAGE = 25;
-
-    constexpr uint32 ACTION_PICK_UP = 1;
 
     // What the player is doing with their deed. Lives on the Player object.
     struct BuildState : DataMap::Base
@@ -333,7 +330,11 @@ public:
         LandPlots::SetObjectLimit(sConfigMgr->GetOption<uint32>("LandPlots.ObjectLimit", 50));
     }
 
-    void OnStartup() override { LandPlots::LoadPlacedObjects(); }
+    void OnStartup() override
+    {
+        LandPlots::LoadPlaceables();
+        LandPlots::LoadPlacedObjects();
+    }
 
     // Runs after all maps have updated.
     void OnUpdate(uint32 /*diff*/) override
@@ -365,33 +366,6 @@ public:
 
     void OnGameObjectAddWorld(GameObject* go) override { LandPlots::OnPlacedSpawned(go); }
     void OnGameObjectRemoveWorld(GameObject* go) override { LandPlots::OnPlacedRemoved(go->GetGUID()); }
-};
-
-class go_placeable_object : public GameObjectScript
-{
-public:
-    go_placeable_object() : GameObjectScript("go_placeable_object") { }
-
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        uint32 const plotId = LandPlots::GetPlacedPlotId(go->GetGUID());
-        if (!plotId || !LandPlots::CanManagePlot(player, plotId))
-            return true;
-
-        ClearGossipMenuFor(player);
-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Pick it up", GOSSIP_SENDER_MAIN, ACTION_PICK_UP);
-        SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, go->GetGUID());
-        return true;
-    }
-
-    bool OnGossipSelect(Player* player, GameObject* go, uint32 /*sender*/, uint32 action) override
-    {
-        CloseGossipMenuFor(player);
-        if (action == ACTION_PICK_UP)
-            LandPlots::PickUpPlaced(player, go->GetGUID());
-
-        return true;
-    }
 };
 
 class placeable_commandscript : public CommandScript
@@ -444,6 +418,5 @@ void AddPlaceableScripts()
     new placeable_items_world();
     new placeable_creatures();
     new placeable_gameobjects();
-    new go_placeable_object();
     new placeable_commandscript();
 }
