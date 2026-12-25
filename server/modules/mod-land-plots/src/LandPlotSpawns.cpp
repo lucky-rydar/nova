@@ -1,6 +1,5 @@
 #include "LandPlotSpawns.h"
 #include "Creature.h"
-#include "GameObject.h"
 #include "GridTerrainData.h"
 #include "Log.h"
 #include "Map.h"
@@ -14,23 +13,17 @@ namespace LandPlots
     namespace
     {
         constexpr uint32 NPC_BEACON = 900002;
-        constexpr uint32 GO_PLOT_SIGN = 900100;
-
-        float GroundHeight(Map* map, Point const& pos)
-        {
-            return map->GetHeight(float(pos.x), float(pos.y), MAX_HEIGHT, false);
-        }
 
         float MarkerHeight(Map* map, Point const& pos)
         {
-            float const ground = GroundHeight(map, pos);
+            float const ground = map->GetHeight(float(pos.x), float(pos.y), MAX_HEIGHT, false);
             LiquidData const liquid = map->GetLiquidData(PHASEMASK_NORMAL, float(pos.x), float(pos.y), ground,
                 DEFAULT_COLLISION_HEIGHT, {});
             return BeaconHeight(ground, liquid.Status == LIQUID_MAP_NO_WATER ? INVALID_HEIGHT : liquid.Level);
         }
     }
 
-    Markers SpawnMarkers(uint32 mapId, std::vector<Beacon> const& beacons, Point const* sign,
+    Markers SpawnMarkers(uint32 mapId, std::vector<Beacon> const& beacons,
         std::unordered_map<uint32, uint32>& links)
     {
         Markers markers;
@@ -51,11 +44,7 @@ namespace LandPlots
             if (markers.beacons[i])
                 links[markers.beacons[i]] = markers.beacons[beacons[i].target];
 
-        if (sign)
-            markers.sign = sObjectMgr->AddGOData(GO_PLOT_SIGN, mapId, float(sign->x), float(sign->y),
-                GroundHeight(map, *sign), 0.0f, 0, 0.0f, 0.0f, 0.0f, 1.0f);
-
-        if ((sign && !markers.sign) || (!markers.beacons.empty() && !markers.beacons.front()))
+        if (!markers.beacons.empty() && !markers.beacons.front())
             LOG_ERROR("module", "mod-land-plots: could not spawn plot markers. Is the module's world SQL applied?");
 
         return markers;
@@ -86,23 +75,6 @@ namespace LandPlots
             sObjectMgr->DeleteCreatureData(spawnId);
         }
 
-        if (markers.sign)
-        {
-            std::vector<GameObject*> loaded;
-            if (map)
-            {
-                auto const bounds = map->GetGameObjectBySpawnIdStore().equal_range(markers.sign);
-                for (auto itr = bounds.first; itr != bounds.second; ++itr)
-                    loaded.push_back(itr->second);
-            }
-
-            for (GameObject* go : loaded)
-                go->AddObjectToRemoveList();
-
-            sObjectMgr->DeleteGOData(markers.sign);
-        }
-
         markers.beacons.clear();
-        markers.sign = 0;
     }
 }

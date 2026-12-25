@@ -20,7 +20,6 @@ namespace LandPlots
         uint32 slot = 0;      // selects the deed item
         uint32 price = 0;     // copper
         Polygon corners;      // whole yards, so the client draws exactly what the server checks
-        Point sign{};
     };
 
     // A placed object that would be left outside a changed outline.
@@ -71,7 +70,6 @@ namespace LandPlots
         [[nodiscard]] uint32 GetNextBeacon(uint32 spawnId) const;
         [[nodiscard]] std::map<uint32, Plot> const& GetPlots() const { return _plots; }
         [[nodiscard]] Plot const* GetPlot(uint32 id) const;
-        [[nodiscard]] Plot const* GetPlotBySign(uint32 spawnId) const;
         [[nodiscard]] Plot const* GetPlotBySlot(uint32 slot) const;
         [[nodiscard]] Plot const* FindPlotAt(uint32 mapId, float x, float y) const;
 

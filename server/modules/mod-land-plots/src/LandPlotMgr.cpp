@@ -88,7 +88,7 @@ namespace LandPlots
     void PlotMgr::LoadPlots()
     {
         if (QueryResult result = CharacterDatabase.Query(
-            "SELECT id, name, map, zone, quest_id, corners, sign_x, sign_y FROM mod_land_plot ORDER BY id"))
+            "SELECT id, name, map, zone, quest_id, corners FROM mod_land_plot ORDER BY id"))
         {
             do
             {
@@ -100,7 +100,6 @@ namespace LandPlots
                 plot.zoneId = fields[3].Get<uint32>();
                 plot.slot = fields[4].Get<uint32>() - SLOT_COLUMN_BASE;    // wraps to a bad slot below the base
                 plot.corners = ParseCorners(fields[5].Get<std::string>());
-                plot.sign = { fields[6].Get<float>(), fields[7].Get<float>() };
 
                 if (plot.corners.size() < MIN_CORNERS || plot.slot >= DEED_SLOTS)
                 {
@@ -123,22 +122,13 @@ namespace LandPlots
 
     void PlotMgr::SpawnPlot(Plot const& plot)
     {
-        _markers[plot.id] = SpawnMarkers(plot.mapId, BoundaryBeacons(plot.corners), &plot.sign, _beaconLinks);
+        _markers[plot.id] = SpawnMarkers(plot.mapId, BoundaryBeacons(plot.corners), _beaconLinks);
     }
 
     Plot const* PlotMgr::GetPlot(uint32 id) const
     {
         auto const itr = _plots.find(id);
         return itr != _plots.end() ? &itr->second : nullptr;
-    }
-
-    Plot const* PlotMgr::GetPlotBySign(uint32 spawnId) const
-    {
-        for (auto const& [id, markers] : _markers)
-            if (markers.sign == spawnId)
-                return GetPlot(id);
-
-        return nullptr;
     }
 
     Plot const* PlotMgr::GetPlotBySlot(uint32 slot) const
@@ -225,12 +215,12 @@ namespace LandPlots
         if (!check.error.empty())
             return check;
 
-        // Nobody has to stand there, so the zone is read where the sign will be.
-        Point const sign = SignPosition(check.corners);
+        // Nobody has to stand there, so the zone is read at a spot inside the outline.
+        Point const spot = InteriorPoint(check.corners);
         Map* map = sMapMgr->CreateBaseMap(mapId);
-        float const ground = map ? map->GetHeight(float(sign.x), float(sign.y), MAX_HEIGHT, false) : INVALID_HEIGHT;
+        float const ground = map ? map->GetHeight(float(spot.x), float(spot.y), MAX_HEIGHT, false) : INVALID_HEIGHT;
         if (ground > INVALID_HEIGHT)
-            check.zoneId = map->GetZoneId(PHASEMASK_NORMAL, float(sign.x), float(sign.y), ground);
+            check.zoneId = map->GetZoneId(PHASEMASK_NORMAL, float(spot.x), float(spot.y), ground);
 
         if (!check.zoneId || !HasWorldMap(check.zoneId))
         {
@@ -280,21 +270,20 @@ namespace LandPlots
         plot.mapId = mapId;
         plot.zoneId = result.check.zoneId;
         plot.corners = result.check.corners;
-        plot.sign = SignPosition(plot.corners);
 
         std::string escaped = plot.name;
         CharacterDatabase.EscapeString(escaped);
         if (plotId)
             CharacterDatabase.DirectExecute("UPDATE mod_land_plot SET name = '{}', zone = {}, corners = '{}', "
-                "sign_x = {}, sign_y = {} WHERE id = {}", escaped, plot.zoneId, FormatCorners(plot.corners),
-                plot.sign.x, plot.sign.y, plotId);
+                " WHERE id = {}", escaped, plot.zoneId, FormatCorners(plot.corners),
+                plotId);
         else
         {
             plot.slot = FindFreeSlot();
             uint32 const column = SLOT_COLUMN_BASE + plot.slot;
-            CharacterDatabase.DirectExecute("INSERT INTO mod_land_plot (name, map, zone, quest_id, corners, "
-                "sign_x, sign_y) VALUES ('{}', {}, {}, {}, '{}', {}, {})", escaped, plot.mapId, plot.zoneId,
-                column, FormatCorners(plot.corners), plot.sign.x, plot.sign.y);
+            CharacterDatabase.DirectExecute("INSERT INTO mod_land_plot (name, map, zone, quest_id, corners) "
+                "VALUES ('{}', {}, {}, {}, '{}')", escaped, plot.mapId, plot.zoneId, column,
+                FormatCorners(plot.corners));
 
             QueryResult row = CharacterDatabase.Query("SELECT id FROM mod_land_plot WHERE quest_id = {}", column);
             if (!row)

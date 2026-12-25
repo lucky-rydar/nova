@@ -15,11 +15,10 @@ namespace LandPlots
     {
         uint32 mapId = 0;
         std::vector<uint32> beacons;    // creature spawn ids
-        uint32 sign = 0;                // gameobject spawn id, 0 for none
     };
 
     // links receives the spawn id each beacon points its beam at.
-    Markers SpawnMarkers(uint32 mapId, std::vector<Beacon> const& beacons, Point const* sign,
+    Markers SpawnMarkers(uint32 mapId, std::vector<Beacon> const& beacons,
         std::unordered_map<uint32, uint32>& links);
     void DespawnMarkers(Markers& markers, std::unordered_map<uint32, uint32>& links);
 }

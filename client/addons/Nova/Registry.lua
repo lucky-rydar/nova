@@ -1,4 +1,4 @@
--- The windows of the Land Registry clerk (also the plot list of the main menu) and of a plot sign,
+-- The window of the Land Registry clerk (also the plot list of the main menu)
 -- and the scrolling list of custom rows shared with the other windows.
 
 local addonName, Nova = ...
@@ -249,63 +249,8 @@ function Nova:ShowPlots()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Sign
-
-local sign
-
-local function RedrawSign()
-    if not sign or not sign:IsShown() then
-        return
-    end
-
-    local plot = Nova.plots[sign.plotId]
-    if not plot then
-        sign.name:SetText("Loading...")
-        sign.state:SetText("")
-        sign.price:SetText("")
-        sign.map:Disable()
-        return
-    end
-
-    sign.name:SetText(plot.name)
-    sign.state:SetText("Status: " .. Nova:DescribePlot(plot))
-    sign.price:SetText(plot.sold and "" or "Price: " .. Nova:FormatMoney(plot.price) ..
-        "\nBuy it at the Land Registry clerk.")
-    sign.map:Enable()
-end
-
-local function ShowSign(plotId)
-    if not sign then
-        sign = Nova:CreateWindow("NovaSignFrame", "Land plot", 280, 170)
-        sign:ClearAllPoints()
-        sign:SetPoint("TOP", UIParent, "TOP", 0, -120)
-        sign.name = Nova:CreateText(sign, "GameFontNormalLarge", 250, "CENTER")
-        sign.name:SetPoint("TOP", 0, -38)
-        sign.state = Nova:CreateText(sign, "GameFontHighlight", 250, "CENTER")
-        sign.state:SetPoint("TOP", sign.name, "BOTTOM", 0, -10)
-        sign.price = Nova:CreateText(sign, nil, 250, "CENTER")
-        sign.price:SetPoint("TOP", sign.state, "BOTTOM", 0, -8)
-        sign.map = Nova:CreateButton(sign, "Show on map", 120, 22, function() Nova:ShowOnMap(sign.plotId) end)
-        sign.map:SetPoint("BOTTOM", 0, 16)
-    end
-
-    sign.plotId = plotId
-    sign:Show()
-    RedrawSign()
-    if not Nova.plots[plotId] then
-        Nova:RefreshPlots()
-    end
-end
-
-Nova:OnEvent("PLOTS_CHANGED", function()
-    RedrawRegistry()
-    RedrawSign()
-end)
-
 Nova:On("OPEN", function(args)
     if args[1] == "registry" then
         ShowList(true)
-    elseif args[1] == "sign" and tonumber(args[2]) then
-        ShowSign(tonumber(args[2]))
     end
 end)

@@ -10,7 +10,6 @@ Core.lua
 UI.lua
 MapOverlay.lua
 Editor.lua
-Mobs.lua
 Registry.lua
 Manage.lua
 Admin.lua

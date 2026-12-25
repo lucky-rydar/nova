@@ -2,7 +2,7 @@
 
 Land ownership and player trading for AzerothCore (WoW 3.3.5a). The client needs no patch, only a
 realmlist pointing at the server and the **Nova add-on**: copy `client/addons/Nova` of this repository
-into the game's `Interface/AddOns` folder. The add-on is required; without it the clerk, the signs and
+into the game's `Interface/AddOns` folder. The add-on is required; without it the clerk and
 the deeds do nothing but ask for it.
 
 **Status: prototype.** Admins create plots in game; players see them on the
@@ -34,7 +34,7 @@ in the same folder, edit it, then run `.reload config`.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `LandPlots.Enable` | 1 | Clerk, signs, deeds and add-on requests |
+| `LandPlots.Enable` | 1 | Clerk, deeds and add-on requests |
 | `LandPlots.Announce` | 1 | Message when entering or leaving a plot |
 | `LandPlots.Boundary.BeamSpell` | 40227 | Beam effect of the boundary line, 0 disables |
 | `LandPlots.Price.Default` | 1000000 | Plot price in copper (100 gold) |
@@ -53,7 +53,6 @@ in the same folder, edit it, then run `.reload config`.
   (`data/sql/db-world/mod_land_plots_catalogue.sql`). To remove one, delete its row there and restart.
   They are pure decoration: nothing but the service NPCs can be clicked. In GM mode you can put them
   anywhere inside a plot, ignoring size, distance and the object limit.
-- **Plot sign**: right click to see the plot in the add-on.
 - **Deed**: whoever has it in bags or bank owns the plot. In mail, on the auction house or in a guild
   bank the plot is frozen. A destroyed deed puts the plot up for sale again (within a minute after the
   character is saved). The client caches item names: delete its `Cache` folder if a deed shows an old one.
@@ -70,7 +69,7 @@ in the same folder, edit it, then run `.reload config`.
 ## Creating plots (GM)
 
 Plots are created, renamed, reshaped and deleted in the add-on's editor; it also gives deeds and
-catalogue items. The sign is placed near the first point. A plot has 3 to 64 points, sides of at
+catalogue items. A plot has 3 to 64 points, sides of at
 least 3 yards, 100 to 250000 square yards, at most 600 yards across and 2400 around. It may not cross
 itself or touch another plot, and needs a zone with a world map (no instances). There can be 100
 plots. A new outline that would leave a placed object outside is refused. Saving warns about quest

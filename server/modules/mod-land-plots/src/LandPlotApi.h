@@ -14,7 +14,6 @@ namespace LandPlots
 
     // Open an addon window on the player's client.
     void OpenRegistry(Player* player, Creature* clerk);
-    void OpenSign(Player* player, uint32 plotId);
     void OpenDeed(Player* player, uint32 plotId);
 }
 

@@ -207,7 +207,6 @@ local function parsePlot(record)
     if not id then
         return nil
     end
-    local signX, signY = tonumber(record[9]), tonumber(record[10])
     return {
         id = id,
         name = record[2] or "",
@@ -217,7 +216,6 @@ local function parsePlot(record)
         frozen = record[6] == "1",
         price = tonumber(record[7]) or 0,
         corners = Nova:ParseCorners(record[8]),
-        sign = signX and signY and { x = signX, y = signY } or nil,
     }
 end
 

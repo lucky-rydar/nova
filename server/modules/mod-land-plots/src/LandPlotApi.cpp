@@ -5,7 +5,6 @@
 #include "LandPlotApi.h"
 #include "Chat.h"
 #include "Creature.h"
-#include "CreatureData.h"
 #include "DataMap.h"
 #include "GameTime.h"
 #include "Item.h"
@@ -39,11 +38,8 @@ namespace LandPlots
     {
         constexpr std::string_view PREFIX = "NOVA\t";
         constexpr char const* STATE_KEY = "mod-land-plots-nova";
-        constexpr uint32 NPC_BEACON = 900002;
-        constexpr uint32 NPC_MAP_MARKER = 900001;
         constexpr float CLERK_DISTANCE = 15.0f;
         constexpr uint32 REQUESTS_PER_SECOND = 30;
-        constexpr std::size_t MAX_SPAWN_RECORDS = 5000;
 
         // What the server knows about one player's addon. Lives on the Player object.
         struct ApiState : DataMap::Base
@@ -142,8 +138,7 @@ namespace LandPlots
                 bool const frozen = sold && !mine && !carried.count(id);
                 std::string corners = FormatCorners(plot.corners);
                 reply.records.push_back({ std::to_string(id), plot.name, std::to_string(plot.mapId),
-                    sold ? "1" : "0", mine ? "1" : "0", frozen ? "1" : "0", std::to_string(plot.price),
-                    std::move(corners), Yards(plot.sign.x), Yards(plot.sign.y) });
+                    sold ? "1" : "0", mine ? "1" : "0", frozen ? "1" : "0", std::to_string(plot.price), std::move(corners) });
             }
 
             return reply;
@@ -320,87 +315,6 @@ namespace LandPlots
             return Done(Acore::StringFormat("You got: {}.", placeable->name));
         }
 
-        // A part of one map: y between right and left, x between bottom and top.
-        struct Area
-        {
-            uint32 map;
-            float left, right, top, bottom;
-
-            [[nodiscard]] bool Has(CreatureData const& data) const
-            {
-                return data.mapid == map && data.posY >= right && data.posY <= left
-                    && data.posX >= bottom && data.posX <= top;
-            }
-        };
-
-        std::optional<Area> ToArea(Nova::Record const& args)
-        {
-            std::optional<uint32> const map = ToNumber(args[0]);
-            float values[4];
-            for (std::size_t i = 0; i < 4; ++i)
-            {
-                Optional<float> const value = Acore::StringTo<float>(args[i + 1]);
-                if (!value || !std::isfinite(*value))
-                    return std::nullopt;
-
-                values[i] = *value;
-            }
-
-            if (!map)
-                return std::nullopt;
-
-            return Area{ *map, values[0], values[1], values[2], values[3] };
-        }
-
-        Reply MobList(Player* /*player*/, Nova::Record const& args)
-        {
-            std::optional<Area> const area = ToArea(args);
-            if (!area)
-                return Fail("Bad request.");
-
-            std::map<uint32, uint32> counts;
-            for (auto const& [spawnId, data] : sObjectMgr->GetAllCreatureData())
-                if (data.id != NPC_BEACON && data.id != NPC_MAP_MARKER && area->Has(data))
-                    ++counts[data.id];
-
-            std::vector<std::pair<CreatureTemplate const*, uint32>> found;
-            for (auto const& [entry, count] : counts)
-                if (CreatureTemplate const* creature = sObjectMgr->GetCreatureTemplate(entry))
-                    found.emplace_back(creature, count);
-
-            std::stable_sort(found.begin(), found.end(),
-                [](auto const& a, auto const& b) { return a.first->Name < b.first->Name; });
-
-            Reply reply = Done();
-            for (auto const& [creature, count] : found)
-                reply.records.push_back({ std::to_string(creature->Entry), creature->Name,
-                    std::to_string(creature->minlevel), std::to_string(creature->maxlevel),
-                    std::to_string(count) });
-
-            return reply;
-        }
-
-        Reply MobSpawns(Player* /*player*/, Nova::Record const& args)
-        {
-            std::optional<Area> const area = ToArea(args);
-            std::optional<uint32> const entry = ToNumber(args[5]);
-            if (!area || !entry)
-                return Fail("Bad request.");
-
-            Reply reply = Done();
-            for (auto const& [spawnId, data] : sObjectMgr->GetAllCreatureData())
-            {
-                if (data.id != *entry || !area->Has(data))
-                    continue;
-
-                reply.records.push_back({ Yards(data.posX), Yards(data.posY) });
-                if (reply.records.size() >= MAX_SPAWN_RECORDS)
-                    break;
-            }
-
-            return reply;
-        }
-
         struct Operation
         {
             bool gameMaster;
@@ -421,9 +335,7 @@ namespace LandPlots
             { "PLOT_DELETE", { true, 2, DeletePlot } },
             { "DEED_GRANT",  { true, 1, DeedGrant } },
             { "ITEMS",       { true, 0, Items } },
-            { "GIVE",        { true, 1, Give } },
-            { "MOB_LIST",    { false, 5, MobList } },
-            { "MOB_SPAWNS",  { false, 6, MobSpawns } }
+            { "GIVE",        { true, 1, Give } }
         };
 
         Reply Dispatch(Player* player, ApiState& state, std::string const& op, Nova::Record const& args)
@@ -505,11 +417,6 @@ namespace LandPlots
     {
         player->CustomData.GetDefault<ApiState>(STATE_KEY)->Clerk = clerk->GetGUID();
         Open(player, { "OPEN", "registry" });
-    }
-
-    void OpenSign(Player* player, uint32 plotId)
-    {
-        Open(player, { "OPEN", "sign", std::to_string(plotId) });
     }
 
     void OpenDeed(Player* player, uint32 plotId)

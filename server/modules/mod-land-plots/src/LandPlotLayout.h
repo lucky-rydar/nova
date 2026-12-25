@@ -91,7 +91,7 @@ namespace LandPlots
     }
 
     // A spot inside the plot, a few yards from its first corner along the corner's bisector.
-    inline Point SignPosition(Polygon const& corners)
+    inline Point InteriorPoint(Polygon const& corners)
     {
         if (corners.size() < 3)
             return corners.empty() ? Point{ 0, 0 } : corners[0];

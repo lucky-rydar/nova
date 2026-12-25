@@ -193,7 +193,6 @@ local entries = {
     { text = "Plots", method = "ShowPlots" },
     { text = "Plot editor", method = "ShowEditor", gmOnly = true },
     { text = "Items", method = "ShowItems", gmOnly = true },
-    { text = "Mobs", method = "ShowMobs" },
 }
 
 local function updateMainWindow()

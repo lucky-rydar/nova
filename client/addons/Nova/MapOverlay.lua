@@ -501,14 +501,6 @@ Map:AddLayer(2, function(layer, b)
             local p, q = highlighted[i], highlighted[i % n + 1]
             layer:Line(p.x, p.y, q.x, q.y, 4, 1, 1, 0.2, 1)
         end
-        -- A ring of dots so that a tiny plot can still be found on a zone map.
-        local minX, minY, maxX, maxY = Geo.Bounds(highlighted)
-        local radius = math.max(maxX - minX, maxY - minY) / 2 + 14 * Map:PixelSize()
-        for i = 0, 15 do
-            local a = i / 16 * 2 * math.pi
-            layer:Dot((minX + maxX) / 2 + radius * math.cos(a), (minY + maxY) / 2 + radius * math.sin(a),
-                4, 1, 1, 0.2)
-        end
     end
 end)
 

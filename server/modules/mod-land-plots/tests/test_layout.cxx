@@ -38,18 +38,18 @@ int main()
 
     CHECK(BoundaryBeacons({}).empty());
 
-    // The sign stands inside the plot near its first corner.
+    // The spot lies inside the plot near its first corner.
     for (Polygon const& polygon : { road, meadow })
     {
-        Point const sign = SignPosition(polygon);
-        CHECK(Contains(polygon, sign));
-        CHECK(std::hypot(sign.x - polygon[0].x, sign.y - polygon[0].y) < 10);
-        CHECK(std::hypot(sign.x - polygon[0].x, sign.y - polygon[0].y) > 2);
+        Point const spot = InteriorPoint(polygon);
+        CHECK(Contains(polygon, spot));
+        CHECK(std::hypot(spot.x - polygon[0].x, spot.y - polygon[0].y) < 10);
+        CHECK(std::hypot(spot.x - polygon[0].x, spot.y - polygon[0].y) > 2);
     }
 
     // First corner is the reflex corner of the L.
     Polygon const ell = { { 50, 50 }, { 50, 100 }, { 0, 100 }, { 0, 0 }, { 100, 0 }, { 100, 50 } };
-    CHECK(Contains(ell, SignPosition(ell)));
+    CHECK(Contains(ell, InteriorPoint(ell)));
 
     CHECK(BeaconHeight(50.0f, -100000.0f) == 48.2f);
     CHECK(BeaconHeight(50.0f, 60.0f) == 58.2f);

@@ -3,7 +3,6 @@
 #include "Creature.h"
 #include "CreatureScript.h"
 #include "GameObject.h"
-#include "GameObjectScript.h"
 #include "LandDeed.h"
 #include "LandPlotApi.h"
 #include "LandPlotMgr.h"
@@ -149,21 +148,6 @@ public:
     CreatureAI* GetAI(Creature* creature) const override { return new npc_land_beaconAI(creature); }
 };
 
-class go_land_plot_sign : public GameObjectScript
-{
-public:
-    go_land_plot_sign() : GameObjectScript("go_land_plot_sign") { }
-
-    bool OnGossipHello(Player* player, GameObject* go) override
-    {
-        LandPlots::Plot const* plot = sLandPlotMgr->GetPlotBySign(go->GetSpawnId());
-        if (plot && sLandPlotMgr->IsEnabled())
-            LandPlots::OpenSign(player, plot->id);
-
-        return true;
-    }
-};
-
 class land_plots_commandscript : public CommandScript
 {
 public:
@@ -233,6 +217,5 @@ void AddLandPlotsScripts()
     new land_plots_player();
     new npc_land_registry();
     new npc_land_beacon();
-    new go_land_plot_sign();
     new land_plots_commandscript();
 }

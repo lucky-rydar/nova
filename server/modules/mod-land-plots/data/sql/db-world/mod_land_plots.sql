@@ -28,10 +28,8 @@ VALUES (900002, 0, 11686, 1, 1);
 INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, `Probability`)
 SELECT 900000, 0, `CreatureDisplayID`, 1, 1 FROM `creature_template_model` WHERE `CreatureID` = 8670 AND `Idx` = 0;
 
--- The sign of every plot; the server knows which plot each spawned sign belongs to.
+-- Plot signs of earlier versions.
 DELETE FROM `gameobject_template` WHERE `entry` = 900100;
-INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`, `ScriptName`) VALUES
-(900100, 10, 6134, 'Land Sign', 1, 'go_land_plot_sign');
 
 -- The clerk inside Stormwind City.
 INSERT INTO `creature` (`guid`, `id`, `map`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`)
