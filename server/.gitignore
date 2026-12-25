@@ -11,6 +11,7 @@
 !/modules/CMakeLists.txt
 !/modules/*.h
 !/modules/*.cmake
+!/modules/mod-land-plots
 /build*/
 /var/*
 !/var/build/.gitkeep
@@ -19,6 +20,8 @@
 !/env/dist/.gitkeep
 /env/user/*
 /.env*
+# Binds the ports to this machine only: the database password is the default one.
+!/.env
 /e2e/.env
 /apps/joiner
 /deps/deno
