@@ -14,7 +14,7 @@ int main()
 {
     // Expected values are what the previous SQL generator placed for these two plots.
     Polygon const road = { { -9465, 165 }, { -9305, 175 }, { -9330, 320 }, { -9440, 320 } };
-    std::vector<Beacon> const a = BoundaryBeacons(road, true);
+    std::vector<Beacon> const a = BoundaryBeacons(road);
     CHECK(a.size() == 106);
     CHECK(Near(a[0].pos, -9465, 165) && a[0].target == 1);
     CHECK(Near(a[1].pos, -9457, 165.5));
@@ -26,7 +26,7 @@ int main()
 
     Polygon const meadow = { { -9450, 335 }, { -9300, 335 }, { -9300, 415 }, { -9375, 415 }, { -9375, 495 },
         { -9450, 495 } };
-    std::vector<Beacon> const b = BoundaryBeacons(meadow, true);
+    std::vector<Beacon> const b = BoundaryBeacons(meadow);
     // The generator also had a tick from the first corner running along the edge itself.
     CHECK(b.size() == 114);
     CHECK(b[76].target == 0);
@@ -36,13 +36,7 @@ int main()
     for (std::size_t i = 77; i < b.size(); ++i)
         CHECK(Contains(meadow, b[i].pos));
 
-    // A draft that cannot be closed yet: a line with no ticks, the last beacon has no beam.
-    std::vector<Beacon> const line = BoundaryBeacons({ { 0, 0 }, { 16, 0 } }, false);
-    CHECK(line.size() == 3);
-    CHECK(line[0].target == 1 && line[1].target == 2 && line[2].target == -1);
-    CHECK(Near(line[2].pos, 16, 0));
-    CHECK(BoundaryBeacons({ { 5, 5 } }, false).size() == 1);
-    CHECK(BoundaryBeacons({}, false).empty());
+    CHECK(BoundaryBeacons({}).empty());
 
     // The sign stands inside the plot near its first corner.
     for (Polygon const& polygon : { road, meadow })

@@ -1,0 +1,16 @@
+## Interface: 30300
+## Title: Nova
+## Notes: Land plots, plot editor and world map overlay for the Nova server.
+## Version: 1.0
+## SavedVariables: NovaDB
+Protocol.lua
+Comm.lua
+Maps.lua
+Core.lua
+UI.lua
+MapOverlay.lua
+Editor.lua
+Mobs.lua
+Registry.lua
+Manage.lua
+Admin.lua

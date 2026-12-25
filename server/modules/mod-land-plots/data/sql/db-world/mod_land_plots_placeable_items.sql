@@ -45,11 +45,8 @@ WHERE `entry` = 41749;
 DELETE FROM `item_template_locale` WHERE `ID` IN (4579, 3503, 4486, 42590, 32618, 32551, 32553, 45029,
   32554, 32555, 32552, 5438, 23418, 23364, 41749);
 
+-- Gossip texts of the deed menu of earlier versions.
 DELETE FROM `npc_text` WHERE `ID` IN (900210, 900211);
-INSERT INTO `npc_text` (`ID`, `text0_0`, `text0_1`, `Probability0`) VALUES
-(900210, 'What is built on this land:', 'What is built on this land:', 1),
-(900211, 'Directions are yours: forward is where your character is facing.',
-  'Directions are yours: forward is where your character is facing.', 1);
 
 DELETE FROM `creature_template` WHERE `entry` = 900200;
 INSERT INTO `creature_template` (`entry`, `name`, `subname`, `minlevel`, `maxlevel`, `faction`, `npcflag`, `unit_class`,
@@ -64,9 +61,6 @@ INSERT INTO `creature_equip_template` (`CreatureID`, `ID`, `ItemID1`, `ItemID2`,
 SELECT 900200, 1, `ItemID1`, `ItemID2`, `ItemID3` FROM `creature_equip_template` WHERE `CreatureID` = 514 AND `ID` = 1;
 
 DELETE FROM `command` WHERE `name` IN ('placed pickup', 'plot items');
-INSERT INTO `command` (`name`, `security`, `help`) VALUES
-('placed pickup', 0, 'Syntax: .placed pickup\nTakes back the nearest object built on your plot.'),
-('plot items', 2, 'Syntax: .plot items\nLists the ids of the items that can be built on a plot.');
 
 -- Some old ids are currency tokens or profession goods; ours must stay in ordinary bags.
 UPDATE `item_template` SET `BagFamily` = 0

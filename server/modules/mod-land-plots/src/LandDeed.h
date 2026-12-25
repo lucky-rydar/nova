@@ -2,6 +2,7 @@
 #define MOD_LAND_PLOTS_DEED_H
 
 #include "Define.h"
+#include <set>
 #include <string>
 
 class Item;
@@ -11,6 +12,11 @@ namespace LandPlots
 {
     struct Plot;
 
+    struct DeedResult
+    {
+        bool ok;
+        std::string message;    // for the player
+    };
 
     // True for every item entry of the deed pool, valid deed or not.
     [[nodiscard]] bool IsDeedItem(uint32 itemEntry);
@@ -20,6 +26,8 @@ namespace LandPlots
     [[nodiscard]] bool HoldsDeed(Player* player, uint32 plotId);
     // Nobody holds the deed: unsold, in mail, on the auction house, in a guild bank.
     [[nodiscard]] bool IsPlotFrozen(uint32 plotId);
+    // Sold plots whose deed somebody holds, read with one query. IsPlotFrozen for many plots.
+    [[nodiscard]] std::set<uint32> GetCarriedDeedPlots();
     // Forgets the deed of a deleted plot. Call while the plot still exists.
     void ForgetDeed(uint32 plotId);
 
@@ -30,11 +38,10 @@ namespace LandPlots
     // Shows the plot's name on its deed item.
     void NameDeed(Plot const& plot);
 
-    // The following change the world and must be called from the world thread (gossip select, commands).
-    // Both return a message for the player.
-    std::string BuyPlot(Player* player, Plot const& plot);
+    // The following change the world and must be called from the world thread (addon requests).
+    DeedResult BuyPlot(Player* player, Plot const& plot);
     // A new deed for free, the old one becomes void.
-    std::string GrantDeed(Player* player, Plot const& plot);
+    DeedResult GrantDeed(Player* player, Plot const& plot);
 }
 
 #endif

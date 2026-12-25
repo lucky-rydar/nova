@@ -26,30 +26,17 @@ Without it the defaults apply and the log warns about missing options.
 The client needs `set realmlist 127.0.0.1` in `Data/<locale>/realmlist.wtf`. Delete its `Cache`
 folder if items show old names.
 
-## In game: players
+## In game
+
+Copy `client/addons/Nova` into the game's `Interface/AddOns` folder first; it is required.
 
 | Command | What for |
 |---|---|
-| `.plot list` | All plots, who can buy them and the price |
+| `/nova` | The add-on's window (or its minimap button): plots, building and the GM tools |
+| `.plot list` | All plots, their status and price |
 | `.plot where` | Your position and the plot you stand in |
-| `.plot show <id>` | Mark a plot on the world map |
-| `.plot hide` | Remove the marks |
-| `.placed pickup` | Take back your nearest object (within 30 yards) |
+| `.plot delete <id> [force]` | GM: remove a plot; `force` if it is owned or built on |
+| `.gm on` | GM: place objects anywhere inside a plot, ignoring size, distance and limit |
 
 Plots are sold by the Land Registry Clerk in Stormwind. Right click a building item, then the
 ground, to place it. Right click the deed to move, turn or pick up what you built.
-
-## In game: Game Masters
-
-| Command | What for |
-|---|---|
-| `.gm on` | Place objects anywhere inside a plot, ignoring size, distance and limit |
-| `.plot create <name>` | Start a new plot |
-| `.plot point` | Add a corner where you stand |
-| `.plot undo` | Remove the last corner |
-| `.plot cancel` | Discard the new plot |
-| `.plot save` | Finish the plot |
-| `.plot delete <id> [force]` | Remove a plot; `force` if it is owned or built on |
-| `.plot deed <id>` | Give the selected player (or you) a new deed; the old one stops working |
-| `.plot items` | IDs of everything that can be built |
-| `.additem <itemId>` | Give yourself one of those items |

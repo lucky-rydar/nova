@@ -1,6 +1,5 @@
 // Standalone test, no server needed: tests/run.sh
 #include "LandPlotRules.h"
-#include "LandPlotZones.h"
 #include "check.h"
 
 using namespace LandPlots;
@@ -19,12 +18,14 @@ int main()
     CHECK(!ValidatePlot({ { 0, 0 }, { 1, 0 }, { 100, 100 }, { 0, 100 } }, none).empty());        // short edge
 
     Polygon many;
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 70; ++i)
         many.push_back({ double(i * 5), 0 });
 
-    many.push_back({ 195, 100 });
+    many.push_back({ 345, 100 });
     many.push_back({ 0, 100 });
-    CHECK(!ValidatePlot(many, none).empty());
+    CHECK(!ValidatePlot(many, none).empty());        // more than 64 points
+    many.erase(many.begin() + 1, many.begin() + 9);
+    CHECK(ValidatePlot(many, none).empty());
 
     std::vector<NamedPolygon> const others = { { "Old Farm", { { 50, 50 }, { 150, 50 }, { 150, 150 }, { 50, 150 } } } };
     CHECK(ValidatePlot(good, others).find("Old Farm") != std::string::npos);
@@ -45,12 +46,12 @@ int main()
     CHECK(ParseCorners("1 2,nonsense").empty());
     CHECK(ParseCorners("1 2,3 4 5").empty());
 
-    CHECK(FindWorldMapArea(0, 12) == 30);     // Elwynn Forest
-    CHECK(FindWorldMapArea(1, 14) == 4);      // Durotar
-    CHECK(FindWorldMapArea(571, 3537) == 486);
-    CHECK(FindWorldMapArea(1, 12) == 0);      // zone of another map
-    CHECK(FindWorldMapArea(0, 0) == 0);
-    CHECK(FindWorldMapArea(0, 999999) == 0);
+    // Objects and a changed outline.
+    Polygon const half = { { 0, 0 }, { 50, 0 }, { 50, 100 }, { 0, 100 } };
+    CHECK(!FallsOutside(good, half, { 20, 20 }, 5));
+    CHECK(FallsOutside(good, half, { 80, 20 }, 1));      // center outside
+    CHECK(FallsOutside(good, half, { 48, 20 }, 5));      // footprint would cross the new edge
+    CHECK(!FallsOutside(good, half, { 2, 20 }, 5));      // crossed the edge before, no worse for the rule
 
     return Report("rules");
 }

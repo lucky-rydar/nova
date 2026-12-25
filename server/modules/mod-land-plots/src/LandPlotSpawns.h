@@ -8,7 +8,7 @@
 
 namespace LandPlots
 {
-    // World objects of one plot or draft. They exist only as in-memory spawn data
+    // World objects of one plot. They exist only as in-memory spawn data
     // registered in the map grids, so they return with their grid and are never
     // written to the creature and gameobject tables.
     struct Markers

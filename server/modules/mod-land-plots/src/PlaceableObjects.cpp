@@ -109,6 +109,15 @@ namespace LandPlots
             object.spawnId = 0;
         }
 
+        struct Step
+        {
+            float yards;
+            float radians;
+        };
+
+        // Small, medium and large: 5, 15 and 45 degrees.
+        constexpr Step STEPS[OBJECT_STEPS] = { { 0.25f, 0.0872665f }, { 1.0f, 0.2617994f }, { 4.0f, 0.7853982f } };
+
         // The reason the object cannot stand there, or an empty string. plotId receives the plot.
         std::string CheckSpot(Player* player, Placeable const& placeable, Position const& pos, uint32& plotId)
         {
@@ -137,34 +146,85 @@ namespace LandPlots
             return "";
         }
 
-        // Returns the object if it exists and the player may manage it.
-        PlacedObject* FindManaged(Player* player, uint32 objectId)
+        // False if the object could not be spawned there; it then stays where it was.
+        bool Respawn(PlacedObject& object, uint32 mapId, Position const& pos)
         {
-            auto const itr = objects.find(objectId);
-            if (itr == objects.end())
-            {
-                Tell(player, "It is not there anymore.");
-                return nullptr;
-            }
-
-            if (!CanManagePlot(player, itr->second.plotId))
-            {
-                Tell(player, "Only the holder of the deed may do this.");
-                return nullptr;
-            }
-
-            return &itr->second;
-        }
-
-        void Respawn(PlacedObject& object, uint32 mapId, Position const& pos)
-        {
+            uint32 const oldMapId = object.mapId;
+            Position const oldPos = object.pos;
             Despawn(object);
             object.mapId = mapId;
             object.pos = pos;
-            Spawn(object);
+            if (!Spawn(object))
+            {
+                object.mapId = oldMapId;
+                object.pos = oldPos;
+                Spawn(object);
+                return false;
+            }
+
             CharacterDatabase.Execute("UPDATE `mod_land_object` SET `map` = {}, `x` = {}, `y` = {}, `z` = {}, "
                 "`o` = {} WHERE `id` = {}", object.mapId, pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(),
                 pos.GetOrientation(), object.id);
+            return true;
+        }
+
+        std::string MoveObject(Player* player, PlacedObject& object, ObjectAction action, Step const& step)
+        {
+            float ahead = 0.0f;
+            float left = 0.0f;
+            float up = 0.0f;
+            Position pos = object.pos;
+            Point from = { pos.GetPositionX(), pos.GetPositionY() };
+            switch (action)
+            {
+                case ObjectAction::Forward:
+                    ahead = step.yards;
+                    break;
+                case ObjectAction::Back:
+                    ahead = -step.yards;
+                    break;
+                case ObjectAction::Left:
+                    left = step.yards;
+                    break;
+                case ObjectAction::Right:
+                    left = -step.yards;
+                    break;
+                case ObjectAction::Up:
+                    up = step.yards;
+                    break;
+                case ObjectAction::Down:
+                    up = -step.yards;
+                    break;
+                default:    // bring it here
+                    from = { player->GetPositionX(), player->GetPositionY() };
+                    ahead = object.placeable->radius + 1.0f;
+                    pos.m_positionZ = player->GetPositionZ();
+                    break;
+            }
+
+            Point const to = Offset(from, player->GetOrientation(), ahead, left);
+            pos.m_positionX = float(to.x);
+            pos.m_positionY = float(to.y);
+            pos.m_positionZ += up;
+            if (object.placeable->creature)
+            {
+                // Follow slopes and floors.
+                float const floor = player->GetMap()->GetHeight(player->GetPhaseMask(), pos.GetPositionX(),
+                    pos.GetPositionY(), pos.GetPositionZ() + 3.0f);
+                if (floor > INVALID_HEIGHT)
+                    pos.m_positionZ = floor;
+            }
+
+            uint32 plotId = 0;
+            std::string const refusal = CheckSpot(player, *object.placeable, pos, plotId);
+            if (!refusal.empty())
+                return refusal;
+
+            if (plotId != object.plotId)
+                return "It belongs to another plot.";
+
+            pos.SetOrientation(object.pos.GetOrientation());
+            return Respawn(object, player->GetMapId(), pos) ? "" : "It cannot be moved there.";
         }
     }
 
@@ -252,25 +312,6 @@ namespace LandPlots
         return result;
     }
 
-    uint32 FindNearestManaged(Player* player, float maxDistance)
-    {
-        uint32 nearest = 0;
-        for (auto const& [id, object] : objects)
-        {
-            if (object.mapId != player->GetMapId())
-                continue;
-
-            float const distance = player->GetExactDist2d(&object.pos);
-            if (distance > maxDistance || !CanManagePlot(player, object.plotId))
-                continue;
-
-            nearest = id;
-            maxDistance = distance;
-        }
-
-        return nearest;
-    }
-
     bool CanManagePlot(Player* player, uint32 plotId)
     {
         return player->IsGameMaster() || HoldsDeed(player, plotId);
@@ -326,68 +367,69 @@ namespace LandPlots
         Tell(player, Acore::StringFormat("You placed the {}. Right click your deed to manage it.", placeable->name));
     }
 
-    bool MoveObject(Player* player, uint32 objectId, Position pos)
+    std::string ActOnObject(Player* player, uint32 objectId, ObjectAction action, uint32 step)
     {
-        PlacedObject* object = FindManaged(player, objectId);
-        if (!object)
-            return false;
+        if (action == ObjectAction::PickUp)
+            return PickUpObject(player, objectId);
 
-        uint32 plotId = 0;
-        std::string refusal = CheckSpot(player, *object->placeable, pos, plotId);
-        if (refusal.empty() && plotId != object->plotId)
-            refusal = "It belongs to another plot.";
+        auto const itr = objects.find(objectId);
+        if (itr == objects.end())
+            return "It is not there anymore.";
 
-        if (!refusal.empty())
+        PlacedObject& object = itr->second;
+        if (!CanManagePlot(player, object.plotId))
+            return "Only the holder of the deed may do this.";
+
+        if (step >= OBJECT_STEPS)
+            return "Unknown step size.";
+
+        if (action == ObjectAction::TurnLeft || action == ObjectAction::TurnRight)
         {
-            Tell(player, refusal);
-            return false;
+            // Orientation grows counterclockwise, seen from above.
+            float const angle = action == ObjectAction::TurnLeft ? STEPS[step].radians : -STEPS[step].radians;
+            Position pos = object.pos;
+            pos.SetOrientation(WrapAngle(pos.GetOrientation() + angle));
+            return Respawn(object, object.mapId, pos) ? "" : "It cannot be turned.";
         }
 
-        pos.SetOrientation(object->pos.GetOrientation());
-        Respawn(*object, player->GetMapId(), pos);
-        return true;
+        // The client always draws an NPC standing on the floor, so it has no height to change.
+        if (object.placeable->creature && (action == ObjectAction::Up || action == ObjectAction::Down))
+            return "An NPC cannot be raised or lowered.";
+
+        return MoveObject(player, object, action, STEPS[step]);
     }
 
-    void RotateObject(Player* player, uint32 objectId, float angle)
+    std::string PickUpObject(Player* player, uint32 objectId)
     {
-        PlacedObject* object = FindManaged(player, objectId);
-        if (!object)
-            return;
+        auto const itr = objects.find(objectId);
+        if (itr == objects.end())
+            return "It is not there anymore.";
 
-        Position pos = object->pos;
-        pos.SetOrientation(WrapAngle(pos.GetOrientation() + angle));
-        Respawn(*object, object->mapId, pos);
-    }
+        PlacedObject& object = itr->second;
+        if (!CanManagePlot(player, object.plotId))
+            return "Only the holder of the deed may do this.";
 
-    void PickUpObject(Player* player, uint32 objectId)
-    {
-        PlacedObject* object = FindManaged(player, objectId);
-        if (!object)
-            return;
-
-        Placeable const& placeable = *object->placeable;
+        Placeable const& placeable = *object.placeable;
         ItemPosCountVec dest;
         if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, placeable.itemId, 1) != EQUIP_ERR_OK)
-        {
-            Tell(player, "Make room in your bags first.");
-            return;
-        }
+            return "Make room in your bags first.";
 
         Item* item = player->StoreNewItem(dest, placeable.itemId, true);
         if (!item)
-            return;
+            return "The item could not be created.";
 
         player->SendNewItem(item, 1, true, false);
-        Despawn(*object);
+        Despawn(object);
 
         // The item enters the bags and the record goes away in one transaction.
         CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
         player->SaveInventoryAndGoldToDB(trans);
         trans->Append("DELETE FROM `mod_land_object` WHERE `id` = {}", objectId);
         CharacterDatabase.CommitTransaction(trans);
-        objects.erase(objectId);
+        objects.erase(itr);
 
         Tell(player, Acore::StringFormat("You picked up the {}.", placeable.name));
+        return "";
     }
 
     uint32 CountPlotObjects(uint32 plotId)
@@ -473,7 +515,12 @@ namespace LandPlots
 
     void PickUpPlaced(Player* player, ObjectGuid guid)
     {
-        if (uint32 const objectId = FindObjectId(guid))
-            PickUpObject(player, objectId);
+        uint32 const objectId = FindObjectId(guid);
+        if (!objectId)
+            return;
+
+        std::string const refusal = PickUpObject(player, objectId);
+        if (!refusal.empty())
+            Tell(player, refusal);
     }
 }

@@ -6,6 +6,7 @@
 #include "Item.h"
 #include "LandBuild.h"
 #include "LandDeedRules.h"
+#include "LandPlotApi.h"
 #include "LandPlotMgr.h"
 #include "Log.h"
 #include "ObjectAccessor.h"
@@ -21,8 +22,6 @@ namespace LandPlots
 {
     namespace
     {
-        // Plot slot = preview quest id - this.
-        constexpr uint32 SLOT_QUEST_FIRST = 30000;
         constexpr uint32 RECONCILE_MS = 60000;
 
         // Plot id to item guid of its deed. Read by map threads, written by the world thread.
@@ -38,7 +37,7 @@ namespace LandPlots
 
         uint32 GetDeedEntry(Plot const& plot)
         {
-            return DEED_ITEMS[plot.questId - SLOT_QUEST_FIRST];
+            return DEED_ITEMS[plot.slot];
         }
 
         void SetDeedText(uint32 itemEntry, std::string const& name)
@@ -87,12 +86,13 @@ namespace LandPlots
                     continue;
 
                 EraseDeed(plotId);
+                NotifyPlotsChanged();
                 LOG_INFO("module", "mod-land-plots: the deed of plot {} was destroyed, the plot is for sale.", plotId);
             } while (result->NextRow());
         }
 
         // Puts a new deed into the player's bags, takes the money and records it in one transaction.
-        std::string IssueDeed(Player* player, Plot const& plot, uint32 price)
+        DeedResult IssueDeed(Player* player, Plot const& plot, uint32 price)
         {
             uint32 const entry = GetDeedEntry(plot);
             ItemPosCountVec dest;
@@ -100,12 +100,12 @@ namespace LandPlots
             if (result != EQUIP_ERR_OK)
             {
                 player->SendEquipError(result, nullptr, nullptr, entry);
-                return "Make room in your bags first.";
+                return { false, "Make room in your bags first." };
             }
 
             Item* deed = player->StoreNewItem(dest, entry, true);
             if (!deed)
-                return "The deed could not be created.";
+                return { false, "The deed could not be created." };
 
             if (price)
                 player->ModifyMoney(-int32(price));
@@ -127,8 +127,9 @@ namespace LandPlots
             LOG_INFO("module", "mod-land-plots: {} got the deed of plot {} (item {}) for {} copper.",
                 player->GetGUID().ToString(), plot.id, itemGuid, price);
 
-            return Acore::StringFormat("You now own {}. Right click the deed to manage what you build there.",
-                plot.name);
+            NotifyPlotsChanged();
+            return { true, Acore::StringFormat("You now own {}. Right click the deed to manage what you build there.",
+                plot.name) };
         }
     }
 
@@ -143,7 +144,7 @@ namespace LandPlots
         if (slot < 0)
             return 0;
 
-        Plot const* plot = sLandPlotMgr->GetPlotByQuest(SLOT_QUEST_FIRST + slot);
+        Plot const* plot = sLandPlotMgr->GetPlotBySlot(slot);
         return plot && GetDeedGuid(plot->id) == item->GetGUID().GetCounter() ? plot->id : 0;
     }
 
@@ -168,6 +169,26 @@ namespace LandPlots
         // has the entry of the wrapping and counts as held by nobody.
         return !CharacterDatabase.Query("SELECT 1 FROM character_inventory c JOIN item_instance i ON i.guid = c.item "
             "WHERE c.item = {} AND i.itemEntry = {}", itemGuid, GetDeedEntry(*plot));
+    }
+
+    std::set<uint32> GetCarriedDeedPlots()
+    {
+        std::set<uint32> carried;
+        QueryResult result = CharacterDatabase.Query("SELECT d.plot_id, d.item_guid, i.itemEntry FROM mod_land_deed d "
+            "JOIN character_inventory c ON c.item = d.item_guid JOIN item_instance i ON i.guid = c.item");
+        if (!result)
+            return carried;
+
+        do
+        {
+            Field* fields = result->Fetch();
+            Plot const* plot = sLandPlotMgr->GetPlot(fields[0].Get<uint32>());
+            if (plot && GetDeedGuid(plot->id) == fields[1].Get<uint32>()
+                && GetDeedEntry(*plot) == fields[2].Get<uint32>())
+                carried.insert(plot->id);
+        } while (result->NextRow());
+
+        return carried;
     }
 
     bool IsPlotSold(uint32 plotId)
@@ -217,23 +238,22 @@ namespace LandPlots
         ReconcileDeeds();
     }
 
-    std::string BuyPlot(Player* player, Plot const& plot)
+    DeedResult BuyPlot(Player* player, Plot const& plot)
     {
         ReconcileDeeds();
         if (IsPlotSold(plot.id))
-            return "This plot already has an owner.";
+            return { false, "This plot already has an owner." };
 
         if (plot.price > uint32(MAX_MONEY_AMOUNT) || !player->HasEnoughMoney(plot.price))
-            return "You do not have enough money.";
+            return { false, "You do not have enough money." };
 
         return IssueDeed(player, plot, plot.price);
     }
 
-    std::string GrantDeed(Player* player, Plot const& plot)
+    DeedResult GrantDeed(Player* player, Plot const& plot)
     {
         return IssueDeed(player, plot, 0);
     }
-
 }
 
 class land_deed_world : public WorldScript

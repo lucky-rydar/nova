@@ -48,7 +48,7 @@ namespace LandPlots
         }
 
         for (std::size_t i = 0; i < beacons.size(); ++i)
-            if (beacons[i].target >= 0 && markers.beacons[i])
+            if (markers.beacons[i])
                 links[markers.beacons[i]] = markers.beacons[beacons[i].target];
 
         if (sign)
