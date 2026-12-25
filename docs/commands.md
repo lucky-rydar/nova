@@ -19,6 +19,10 @@
 | `account create <name> <password>` | New account |
 | `account set gmlevel <name> 3 -1` | Make it a Game Master |
 
+Settings (prices and so on) live in `env/dist/etc/modules/mod_land_plots.conf`; create it once with
+`cp env/dist/etc/modules/mod_land_plots.conf.dist env/dist/etc/modules/mod_land_plots.conf`.
+Without it the defaults apply and the log warns about missing options.
+
 The client needs `set realmlist 127.0.0.1` in `Data/<locale>/realmlist.wtf`. Delete its `Cache`
 folder if items show old names.
 
