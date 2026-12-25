@@ -26,6 +26,24 @@ function Geo.FractionToWorld(b, fx, fy)
     return b.top - fy * (b.top - b.bottom), b.left - fx * (b.left - b.right)
 end
 
+-- Color of a mob by level: green for the lowest of the zone, through yellow, to red for the highest.
+function Geo.LevelColor(level, low, high)
+    local t = 0.5
+    if high > low then t = math.min(1, math.max(0, (level - low) / (high - low))) end
+    if t < 0.5 then return t * 2, 1, 0 end
+    return 1, 2 - t * 2, 0
+end
+
+-- The level range that colors a zone; 5% are cut from each end so a few strays do not stretch it.
+function Geo.LevelRange(levels)
+    if #levels == 0 then return 0, 0 end
+    local sorted = {}
+    for i, level in ipairs(levels) do sorted[i] = level end
+    table.sort(sorted)
+    local cut = math.floor(#sorted / 20)
+    return sorted[1 + cut], sorted[#sorted - cut]
+end
+
 function Geo.Round(v)
     return v >= 0 and math.floor(v + 0.5) or math.ceil(v - 0.5)
 end

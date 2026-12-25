@@ -9,6 +9,7 @@ Maps.lua
 Core.lua
 UI.lua
 MapOverlay.lua
+EditorMobs.lua
 Editor.lua
 Registry.lua
 Manage.lua

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -117,6 +118,11 @@ namespace LandPlots
         }
 
         return polygon;
+    }
+    // friendGroup of a faction template: 1 all players, 2 Alliance, 4 Horde.
+    inline bool IsFriendOfPlayers(std::uint32_t friendGroup)
+    {
+        return (friendGroup & 7) != 0;
     }
 }
 

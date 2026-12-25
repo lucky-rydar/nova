@@ -577,7 +577,7 @@ update = function()
 end
 
 local function createPanel()
-    window = Nova:CreateWindow("NovaEditor", "Plot editor", 264, 440)
+    window = Nova:CreateWindow("NovaEditor", "Plot editor", 264, 486)
     -- The world map covers UIParent, so the panel lives on the map frame itself.
     window:SetParent(WorldMapFrame)
     window:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -645,7 +645,8 @@ local function createPanel()
     ui.delete = button(window, "Delete plot", 232, 16, -272, function()
         confirm("Delete the plot \"" .. draft.saved.name .. "\"?", function() delete(false) end)
     end)
-    ui.note = label(window, -302, 130)
+    Nova:AddMobSwitch(window, -298)
+    ui.note = label(window, -344, 130)
 
     ui.list = createList(window)
 

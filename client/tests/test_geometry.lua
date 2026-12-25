@@ -82,6 +82,18 @@ local u = poly(0, 0, 10, 0, 10, 20, 20, 20, 20, 0, 30, 0, 30, 30, 0, 30)
 check(near(filled(Geo.FillStrips(u, 1, 0, 0, 100, 100)), 700), "fill concave")
 check(#Geo.FillStrips(poly(0, 0, 1, 1), 1, 0, 0, 10, 10) == 0, "no fill for a line")
 
+do
+    local r, g = Geo.LevelColor(10, 10, 20)
+    check(r == 0 and g == 1, "lowest level is green")
+    r, g = Geo.LevelColor(30, 10, 20)
+    check(r == 1 and g == 0, "highest level is red")
+    local levels = {}
+    for i = 1, 50 do levels[i] = 12 end
+    levels[51] = 80
+    local low, high = Geo.LevelRange(levels)
+    check(low == 12 and high == 12, "strays do not stretch the range")
+end
+
 if failures > 0 then
     print(failures .. " failure(s)")
     os.exit(1)

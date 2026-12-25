@@ -53,5 +53,9 @@ int main()
     CHECK(FallsOutside(good, half, { 48, 20 }, 5));      // footprint would cross the new edge
     CHECK(!FallsOutside(good, half, { 2, 20 }, 5));      // crossed the edge before, no worse for the rule
 
+    // Factions of the mobs shown to game masters.
+    CHECK(!IsFriendOfPlayers(0) && !IsFriendOfPlayers(8));
+    CHECK(IsFriendOfPlayers(1) && IsFriendOfPlayers(2) && IsFriendOfPlayers(4));
+
     return Report("rules");
 }

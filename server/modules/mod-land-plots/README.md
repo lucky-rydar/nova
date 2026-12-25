@@ -73,7 +73,8 @@ catalogue items. A plot has 3 to 64 points, sides of at
 least 3 yards, 100 to 250000 square yards, at most 600 yards across and 2400 around. It may not cross
 itself or touch another plot, and needs a zone with a world map (no instances). There can be 100
 plots. A new outline that would leave a placed object outside is refused. Saving warns about quest
-givers and vendors inside.
+givers and vendors inside. The editor's "Show mobs" switch draws the
+spawns of hostile and neutral creatures of the shown zone under the outline.
 
 Plots are stored in the characters database (`mod_land_plot`), so reapplying world SQL
 keeps them. The world markers are derived from that table by the server and are never written to

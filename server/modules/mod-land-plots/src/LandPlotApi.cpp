@@ -5,6 +5,8 @@
 #include "LandPlotApi.h"
 #include "Chat.h"
 #include "Creature.h"
+#include "CreatureData.h"
+#include "DBCStores.h"
 #include "DataMap.h"
 #include "GameTime.h"
 #include "Item.h"
@@ -36,6 +38,7 @@ namespace LandPlots
 {
     namespace
     {
+        constexpr std::size_t MAX_MOB_SPAWNS = 5000;
         constexpr std::string_view PREFIX = "NOVA\t";
         constexpr char const* STATE_KEY = "mod-land-plots-nova";
         constexpr float CLERK_DISTANCE = 15.0f;
@@ -315,6 +318,66 @@ namespace LandPlots
             return Done(Acore::StringFormat("You got: {}.", placeable->name));
         }
 
+        // Every spawn of a creature that players of neither side are friends with, inside a part of one map
+        // (y between right and left, x between bottom and top). One record per creature, so that
+        // large zones fit into one reply: name, lowest and highest level, elite, "x y,x y,...".
+        Reply Mobs(Player* /*player*/, Nova::Record const& args)
+        {
+            std::optional<uint32> const map = ToNumber(args[0]);
+            float bounds[4];
+            for (std::size_t i = 0; i < 4; ++i)
+            {
+                Optional<float> const value = Acore::StringTo<float>(args[i + 1]);
+                if (!value || !std::isfinite(*value))
+                    return Fail("Bad request.");
+
+                bounds[i] = *value;
+            }
+
+            if (!map)
+                return Fail("Bad request.");
+
+            auto const [left, right, top, bottom] = bounds;
+            std::map<uint32, std::string> spawns;
+            std::size_t total = 0;
+            for (auto const& [spawnId, data] : sObjectMgr->GetAllCreatureData())
+            {
+                if (data.mapid != *map || data.posY < right || data.posY > left
+                    || data.posX < bottom || data.posX > top)
+                    continue;
+
+                CreatureTemplate const* creature = sObjectMgr->GetCreatureTemplate(data.id);
+                if (!creature || creature->type == CREATURE_TYPE_CRITTER
+                    || (creature->flags_extra & CREATURE_FLAG_EXTRA_TRIGGER)
+                    || (creature->unit_flags & UNIT_FLAG_NOT_SELECTABLE))
+                    continue;
+
+                FactionTemplateEntry const* faction = sFactionTemplateStore.LookupEntry(creature->faction);
+                if (!faction || IsFriendOfPlayers(faction->friendlyMask))
+                    continue;
+
+                std::string& points = spawns[data.id];
+                if (!points.empty())
+                    points += ',';
+
+                points += Yards(data.posX) + ' ' + Yards(data.posY);
+                if (++total >= MAX_MOB_SPAWNS)
+                    break;
+            }
+
+            Reply reply = Done();
+            reply.extra = { total >= MAX_MOB_SPAWNS ? "1" : "0" };
+            for (auto& [entry, points] : spawns)
+            {
+                CreatureTemplate const* creature = sObjectMgr->GetCreatureTemplate(entry);
+                reply.records.push_back({ creature->Name, std::to_string(creature->minlevel),
+                    std::to_string(creature->maxlevel), creature->rank != CREATURE_ELITE_NORMAL ? "1" : "0",
+                    std::move(points) });
+            }
+
+            return reply;
+        }
+
         struct Operation
         {
             bool gameMaster;
@@ -335,7 +398,8 @@ namespace LandPlots
             { "PLOT_DELETE", { true, 2, DeletePlot } },
             { "DEED_GRANT",  { true, 1, DeedGrant } },
             { "ITEMS",       { true, 0, Items } },
-            { "GIVE",        { true, 1, Give } }
+            { "GIVE",        { true, 1, Give } },
+            { "MOBS",        { true, 5, Mobs } }
         };
 
         Reply Dispatch(Player* player, ApiState& state, std::string const& op, Nova::Record const& args)
