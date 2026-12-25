@@ -274,8 +274,8 @@ namespace LandPlots
         std::string escaped = plot.name;
         CharacterDatabase.EscapeString(escaped);
         if (plotId)
-            CharacterDatabase.DirectExecute("UPDATE mod_land_plot SET name = '{}', zone = {}, corners = '{}', "
-                " WHERE id = {}", escaped, plot.zoneId, FormatCorners(plot.corners),
+            CharacterDatabase.DirectExecute("UPDATE mod_land_plot SET name = '{}', zone = {}, corners = '{}' "
+                "WHERE id = {}", escaped, plot.zoneId, FormatCorners(plot.corners),
                 plotId);
         else
         {
