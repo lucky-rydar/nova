@@ -1,5 +1,6 @@
 void AddLandPlotsScripts();
 void AddLandDeedScripts();
+void AddLandPlotApiScripts();
 void AddPlaceableScripts();
 void AddServiceNpcScripts();
 
@@ -8,6 +9,7 @@ void Addmod_land_plotsScripts()
 {
     AddLandPlotsScripts();
     AddLandDeedScripts();
+    AddLandPlotApiScripts();
     AddPlaceableScripts();
     AddServiceNpcScripts();
 }

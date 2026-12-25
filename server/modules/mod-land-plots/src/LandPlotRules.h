@@ -6,9 +6,11 @@
 #define MOD_LAND_PLOTS_RULES_H
 
 #include "LandPolygon.h"
+#include "PlaceableGeometry.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -16,7 +18,7 @@
 namespace LandPlots
 {
     constexpr std::size_t MIN_CORNERS = 3;
-    constexpr std::size_t MAX_CORNERS = 32;
+    constexpr std::size_t MAX_CORNERS = 64;
     constexpr double MIN_EDGE = 3;             // yards
     constexpr double MIN_AREA = 100;           // square yards
     constexpr double MAX_AREA = 250000;
@@ -37,7 +39,7 @@ namespace LandPlots
             return "A plot needs at least 3 points.";
 
         if (polygon.size() > MAX_CORNERS)
-            return "A plot can have at most 32 points.";
+            return "A plot can have at most 64 points.";
 
         double minX = polygon[0].x, maxX = polygon[0].x, minY = polygon[0].y, maxY = polygon[0].y;
         for (std::size_t i = 0; i < polygon.size(); ++i)
@@ -68,6 +70,14 @@ namespace LandPlots
                 return "The plot overlaps or touches \"" + other.name + "\".";
 
         return "";
+    }
+
+    // True if changing the outline would leave a placed object behind: its center is not in the new
+    // outline, or its footprint fitted before and does not anymore.
+    inline bool FallsOutside(Polygon const& before, Polygon const& after, Point const& center, double radius)
+    {
+        return !Contains(after, center)
+            || (ContainsCircle(before, center, radius) && !ContainsCircle(after, center, radius));
     }
 
     // Names end up in chat, where '|' starts a formatting code.
@@ -108,6 +118,11 @@ namespace LandPlots
         }
 
         return polygon;
+    }
+    // friendGroup of a faction template: 1 all players, 2 Alliance, 4 Horde.
+    inline bool IsFriendOfPlayers(std::uint32_t friendGroup)
+    {
+        return (friendGroup & 7) != 0;
     }
 }
 

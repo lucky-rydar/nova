@@ -11,6 +11,8 @@
 namespace LandPlots
 {
     constexpr std::uint32_t DEED_SLOTS = 100;
+    // The plot slot is stored in mod_land_plot.quest_id as this plus the slot.
+    constexpr std::uint32_t SLOT_COLUMN_BASE = 30000;
 
     // docs/deed-item-ids.txt, the index is the plot slot. The last id is the only one the client
     // considers wearable (Item.dbc), so it is used only when all other slots are taken.

@@ -1,7 +1,7 @@
 [worldserver]
 
 #    LandPlots.Enable
-#        Enables the land registry NPC menu, plot signs and plot previews.
+#        Enables the land registry clerk, deeds and the Nova add-on requests.
 #        Default: 1
 
 LandPlots.Enable = 1

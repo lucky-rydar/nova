@@ -21,7 +21,7 @@ namespace LandPlots
     struct Beacon
     {
         Point pos;
-        int target;    // index of the beacon its beam points at, -1 for none
+        int target;    // index of the beacon its beam points at
     };
 
     inline float BeaconHeight(float ground, float water)
@@ -44,17 +44,16 @@ namespace LandPlots
         return Contains(polygon, p);
     }
 
-    // A chain of beacons along the boundary. A closed one also gets ticks: short lines
-    // from the boundary into the plot. A beacon draws one beam only, so each tick is
-    // one more beacon aiming at a boundary beacon.
-    inline std::vector<Beacon> BoundaryBeacons(Polygon const& corners, bool closed)
+    // A closed chain of beacons along the boundary, with ticks: short lines from the boundary
+    // into the plot. A beacon draws one beam only, so each tick is one more beacon aiming at a
+    // boundary beacon.
+    inline std::vector<Beacon> BoundaryBeacons(Polygon const& corners)
     {
         std::vector<Beacon> beacons;
         if (corners.empty())
             return beacons;
 
-        std::size_t const edges = closed ? corners.size() : corners.size() - 1;
-        for (std::size_t i = 0; i < edges; ++i)
+        for (std::size_t i = 0; i < corners.size(); ++i)
         {
             Point const& a = corners[i];
             Point const& b = corners[(i + 1) % corners.size()];
@@ -62,12 +61,6 @@ namespace LandPlots
             for (int step = 0; step < steps; ++step)
                 beacons.push_back({ { RoundToTenth(a.x + (b.x - a.x) * step / steps),
                     RoundToTenth(a.y + (b.y - a.y) * step / steps) }, int(beacons.size()) + 1 });
-        }
-
-        if (!closed)
-        {
-            beacons.push_back({ corners.back(), -1 });
-            return beacons;
         }
 
         std::size_t const ring = beacons.size();
@@ -98,7 +91,7 @@ namespace LandPlots
     }
 
     // A spot inside the plot, a few yards from its first corner along the corner's bisector.
-    inline Point SignPosition(Polygon const& corners)
+    inline Point InteriorPoint(Polygon const& corners)
     {
         if (corners.size() < 3)
             return corners.empty() ? Point{ 0, 0 } : corners[0];
