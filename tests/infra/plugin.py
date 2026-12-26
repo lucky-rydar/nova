@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from framework.player import Player
-from framework.server import Server
+from infra.player import Player
+from infra.server import Server
 
-TESTS_DIR = Path(__file__).parent
+TESTS_DIR = Path(__file__).resolve().parents[1] / "tests"
 PLOT_PREFIX = "NT-"    # leftovers of an aborted run are recognized by it
 
 

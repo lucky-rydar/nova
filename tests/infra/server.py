@@ -10,8 +10,8 @@ import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
-from framework import protocol, wait
-from framework.stack import Stack, StackError
+from infra import protocol, wait
+from infra.stack import Stack, StackError
 
 SOAP_USER, SOAP_PASSWORD = "NOVASOAP", "NOVASOAP"
 REALM_OFFLINE = 2

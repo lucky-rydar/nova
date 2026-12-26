@@ -5,8 +5,8 @@
 - test_buy_without_money: one copper short is refused and nothing is taken
 - test_buy: the price is taken, the deed is in the bags and recorded, the list shows the owner
 """
-from framework import wait
-from framework.registry import CLERK_SPOT, open_registry
+from infra import wait
+from infra.registry import CLERK_SPOT, open_registry
 
 TOO_FAR = "You must be next to the Land Registry Clerk."
 

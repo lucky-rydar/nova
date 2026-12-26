@@ -2,7 +2,7 @@
 
 - test_deed_from_bag_opens_manage_window: a given deed lands in the bags and right click opens its window.
 """
-from framework.wait import until
+from infra.wait import until
 
 # Deeds of plots that earlier tests deleted stay in the bags, and a new plot reuses their item id.
 # The client also keeps the first name it saw for an id, so the deed is found by id, not by name.

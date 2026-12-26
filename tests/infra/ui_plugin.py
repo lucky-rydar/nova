@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from framework.game import Game
+from infra.game import Game
 
 LOG_TAIL = 100  # lines
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-RUN_SH = Path(__file__).resolve().parents[2] / "client/tests/run.sh"
+RUN_SH = Path(__file__).resolve().parents[3] / "client/tests/run.sh"
 
 
 def test_lua_suite():

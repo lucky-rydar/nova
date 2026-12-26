@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent.parent
-ADDONS = {"Nova": TESTS.parent / "client" / "addons" / "Nova", "!NovaTest": TESTS / "addon" / "NovaTest"}
+ADDONS = {"Nova": TESTS.parent / "client" / "addons" / "Nova", "!NovaTest": TESTS / "infra" / "addon" / "NovaTest"}
 SIZE = (1280, 800)
 WINDOW_TITLE = "World of Warcraft"
 XEPHYR_TITLE = "nova-test-client"

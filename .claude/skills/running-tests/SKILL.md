@@ -6,7 +6,7 @@ description: Use when running this repo's tests, reading their results or logs, 
 # Running tests
 
 `tests/run.sh [pytest args]` creates its venv, builds and starts its own AzerothCore with the module, and
-creates accounts. Test paths are relative to `tests/`. Everything generated is in `tests/.run/`.
+creates accounts. Test paths are relative to `tests/tests/`. Everything generated is in `tests/.run/`.
 
 ## Requirements
 

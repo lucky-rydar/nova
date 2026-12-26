@@ -2,10 +2,10 @@
 
 Every action waits for the state it needs, so tests do not sleep.
 """
-from framework.bridge import Bridge, BridgeTimeout, LuaError
-from framework.server import ConsoleError
-from framework.wait import until
-from framework.wowclient import WowClient
+from infra.bridge import Bridge, BridgeTimeout, LuaError
+from infra.server import ConsoleError
+from infra.wait import until
+from infra.wowclient import WowClient
 
 LOGIN_TIMEOUT = 240
 CURSOR_TOLERANCE = 0.004  # fraction of the screen

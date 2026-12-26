@@ -3,7 +3,7 @@
 - test_gm_sees_every_button: /nova shows Plots, Plot editor and Items, all enabled.
 - test_buttons_open_their_windows: each button closes the main window and opens its own window.
 """
-from framework.wait import until
+from infra.wait import until
 
 
 def test_gm_sees_every_button(game):

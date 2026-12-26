@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-SUITE_DIR = Path(__file__).resolve().parents[2] / "server/modules/mod-land-plots/tests"
+SUITE_DIR = Path(__file__).resolve().parents[3] / "server/modules/mod-land-plots/tests"
 SUITES = sorted(path.stem for path in SUITE_DIR.glob("test_*.cxx"))
 
 

@@ -3,8 +3,8 @@
 - test_one_plot_one_owner: of two requests sent at once one succeeds, the other keeps the money
 - test_bought_plot_is_listed_as_sold: the other player sees the plot as sold and not theirs
 """
-from framework import wait
-from framework.registry import open_registry
+from infra import wait
+from infra.registry import open_registry
 
 
 def buyers(make_player):

@@ -2,7 +2,7 @@
 import struct
 from dataclasses import dataclass, field
 
-from framework import nova, protocol, wait
+from infra import nova, protocol, wait
 
 CHAT_MSG_WHISPER, LANG_ADDON = 7, 0xFFFFFFFF
 MSG_MOVE_HEARTBEAT = 0x0EE

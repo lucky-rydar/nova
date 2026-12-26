@@ -12,26 +12,28 @@ Take the lowest level that can see the behaviour.
 | Level | For | Where |
 |---|---|---|
 | unit | Logic with no server: geometry, rules, protocol encoding, add-on Lua | `server/modules/mod-land-plots/tests/test_*.cxx`, `client/tests/test_*.lua` |
-| clientless | What the server does: requests, permissions, database, money, items | `tests/clientless/test_*.py` |
-| ui | What the player sees and clicks: windows, buttons, world map, add-on Lua errors | `tests/ui/test_*.py` |
+| clientless | What the server does: requests, permissions, database, money, items | `tests/tests/clientless/test_*.py` |
+| ui | What the player sees and clicks: windows, buttons, world map, add-on Lua errors | `tests/tests/ui/test_*.py` |
 
 Review with the `reviewing-tests` skill, then run with `running-tests`.
 
-## File format (pytest files under `tests/`, enforced by `tests/test_format.py`)
+Test files are in `tests/tests/`; everything they are built on (fixtures, API, test add-on) is in `tests/infra/`.
+
+## File format (pytest files under `tests/tests/`, enforced by `tests/tests/test_format.py`)
 
 1. Module docstring first, with one line `- test_name: what is checked` for every test, and no others.
 2. Then imports, then this file's helpers and constants, then tests.
 3. At most 150 lines. Split by topic when it grows.
 4. `clientless/` and `ui/`: no `subprocess`, `socket`, `os.system`, `time.sleep`. Wait with
-   `framework.wait.until(predicate, timeout=10, message="...")`, which returns the truthy value or raises
+   `infra.wait.until(predicate, timeout=10, message="...")`, which returns the truthy value or raises
    `AssertionError`.
 
 A helper used by one file stays in that file, with a comment if it is not obvious. Move it into
-`tests/framework/` only when several files need it, and keep that API small.
+`tests/infra/` only when several files need it, and keep that API small.
 
 ## Unit
 
-No pytest code needed: `tests/unit/` runs every `test_*.cxx` of the module (auto-discovered) and the whole
+No pytest code needed: `tests/tests/unit/` runs every `test_*.cxx` of the module (auto-discovered) and the whole
 `client/tests/run.sh`. C++ uses `check.h` (files are `.cxx` because the core compiles every `.cpp` in a
 module):
 
@@ -52,7 +54,7 @@ on failure.
 
 ## Clientless
 
-Fixtures (`tests/conftest.py`):
+Fixtures (`tests/infra/plugin.py`):
 
 - `server`: `console(command)` (SOAP, leading dot optional, raises on failure), `query(db, sql)` with db
   `"auth"`, `"characters"` or `"world"` (rows as tuples of strings), `log_dir`.
@@ -62,7 +64,7 @@ Fixtures (`tests/conftest.py`):
   `teleport(map, x, y, z)` and `set_money(copper)` relog the character, so call them before opening a window.
 - `make_plot()`: a plot for sale (`id`, `name`, `corners`). `make_plot.name()`, `make_plot.corners()` and
   `make_plot.track(plot_id)` are for tests that save a plot themselves.
-- `framework.registry.open_registry(player)`: stands the player at the clerk and opens his window.
+- `infra.registry.open_registry(player)`: stands the player at the clerk and opens his window.
 
 ```python
 def test_buy_without_money(server, make_player, make_plot):
@@ -79,7 +81,7 @@ The server writes accounts, characters and items in the background: read such ro
 
 ## UI
 
-Fixture `game` (`tests/ui/conftest.py`): the real client on a Game Master account.
+Fixture `game` (`tests/infra/ui_plugin.py`): the real client on a Game Master account.
 
 - `slash(line)`, `press(key)` (X key names), `type(text)`, `teleport(map, x, y, z)`
 - `widget(window_name, text=None)`: waits until visible. A `Widget` has `click(button="left")`,
@@ -112,7 +114,7 @@ fails the test by itself. There is no non-GM UI fixture.
 
 First decide which is wrong, from the failure output, server logs and (ui) screenshot:
 
-- **Test or framework**: it looks for something that was renamed or changed on purpose, races the server or
+- **Test or infrastructure**: it looks for something that was renamed or changed on purpose, races the server or
   client (add a `wait.until` on the real condition, not a longer pause), or depends on leftover state.
 - **Product regression**: the server or add-on no longer does what the docstring line says. Fix the product
   or report it.
@@ -126,8 +128,8 @@ Only for a confirmed product bug that is not being fixed now; tell the user abou
 the correct behaviour and say in a comment where the bug is:
 
 ```python
-# Registry.lua redraws its list when the window opens, but not on PLOTS_CHANGED. Remove the mark once fixed.
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="bug: the registry list is not redrawn after buying")
+# Manage.lua keeps the old name after a rename. Remove the mark once fixed.
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="bug: the window shows the old plot name")
 ```
 
 Always `strict=True` (a fixed bug then fails the run until the mark is removed) and `raises=AssertionError`

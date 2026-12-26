@@ -3,7 +3,7 @@
 - test_buy_plot_at_clerk: the clerk's window sells a plot for money and says so.
 - test_sold_plot_is_shown_as_owned: after the purchase the plot's row reads "Yours".
 """
-from framework.wait import until
+from infra.wait import until
 
 CLERK = "Land Registry Clerk"
 BESIDE_CLERK = (0, -8925.1, 607.2, 99.6)  # two yards in front of the clerk in Stormwind

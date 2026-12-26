@@ -5,7 +5,7 @@
 """
 import re
 
-from framework.wait import until
+from infra.wait import until
 
 # Elwynn Forest, empty of the plots of other tests; far enough apart to be distinct on the map.
 CORNERS = ((-9600, -250), (-9600, -450), (-9750, -350))

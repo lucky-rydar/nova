@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Minimal headless WoW 3.3.5a (12340) client for smoke-testing a local AzerothCore server.
 
-The wire layer of framework.player, also usable by hand: python3 tests/framework/protocol.py --help.
+The wire layer of infra.player, also usable by hand: python3 tests/infra/protocol.py --help.
 Protocol details mirror this AzerothCore tree: AuthSession.cpp, SRP6.cpp, WorldSocket.cpp,
 AuthCrypt.cpp, GossipDef.cpp, QueryHandler.cpp. Standard library only.
 """

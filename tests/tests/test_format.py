@@ -1,13 +1,13 @@
-"""Checks that every test file under tests/ follows the project's test file format.
+"""Checks that every test file under tests/tests/ follows the project's test file format.
 
 The format: a module docstring first, with one line `- test_name: what is checked` per
 test; then imports, then helpers of this file, then tests; at most 150 lines. Files in
-tests/clientless and tests/ui drive the system only through the framework.
+clientless and ui drive the system only through infra.
 
 - test_docstring_lists_tests: the docstring lists exactly the tests defined in the file
 - test_file_order: docstring, then imports, then helpers, then tests
 - test_file_length: the file has at most 150 lines
-- test_uses_only_framework: clientless and ui files have no direct process, socket or sleep use
+- test_uses_only_infra: clientless and ui files have no direct process, socket or sleep use
 """
 
 import ast
@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent
 MAX_LINES = 150
-FRAMEWORK_ONLY_DIRS = {"clientless", "ui"}
+INFRA_ONLY_DIRS = {"clientless", "ui"}
 FORBIDDEN_MODULES = {"subprocess", "socket"}
 FORBIDDEN_CALLS = {"os.system", "time.sleep"}
 LISTED = re.compile(r"^\s*-\s+(test_\w+)\s*:\s*\S")
@@ -36,7 +36,7 @@ def parse(path):
 def report(path, problems):
     if problems:
         lines = "".join(f"\n  - {problem}" for problem in problems)
-        pytest.fail(f"tests/{name_of(path)}:{lines}", pytrace=False)
+        pytest.fail(f"tests/tests/{name_of(path)}:{lines}", pytrace=False)
 
 
 def is_test(node):
@@ -112,7 +112,7 @@ def test_file_length(path):
 
 
 @pytest.mark.parametrize("path", [p for p in FILES if p.relative_to(ROOT).parts[0]
-                                  in FRAMEWORK_ONLY_DIRS], ids=name_of)
-def test_uses_only_framework(path):
-    report(path, [f"line {line}: remove `{what}`; use the framework (framework.wait.until to wait)"
+                                  in INFRA_ONLY_DIRS], ids=name_of)
+def test_uses_only_infra(path):
+    report(path, [f"line {line}: remove `{what}`; use infra (infra.wait.until to wait)"
                   for line, what in sorted(forbidden_uses(parse(path)))])

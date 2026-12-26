@@ -1,4 +1,0 @@
-## Interface: 30300
-## Title: Nova test bridge
-## Notes: Lets the test framework run Lua in the client. Never install it for playing.
-NovaTest.lua

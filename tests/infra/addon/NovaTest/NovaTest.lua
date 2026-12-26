@@ -1,4 +1,4 @@
--- Test bridge, the client half of tests/framework/bridge.py and game.py.
+-- Test bridge, the client half of tests/infra/bridge.py and game.py.
 -- In:  server message "NT <id> <part> <total> <data>" (UI_INFO_MESSAGE), data = encoded Lua chunk.
 -- Out: addon whisper to self "NTR\t<id> <part> <total> <data>", which the server logs; data = encoded
 --      "OK <result>" or "ERR <message>".

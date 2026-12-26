@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the tests: tests/run.sh [pytest args]. Paths in the arguments are relative to tests/.
+# Runs the tests: tests/run.sh [pytest args]. Paths in the arguments are relative to tests/tests/.
 # Everything it needs is created under tests/.run/.
 set -euo pipefail
 
@@ -13,16 +13,8 @@ if ! cmp -s requirements.txt "$venv/requirements.txt"; then
     cp requirements.txt "$venv/requirements.txt"
 fi
 
-# pytest learns about --client only once conftest.py is loaded, and until then takes a separate PATH for a test path.
-args=()
-while (($#)); do
-    if [[ $1 == --client && $# -gt 1 ]]; then
-        args+=("--client=$2")
-        shift 2
-    else
-        args+=("$1")
-        shift
-    fi
-done
-
-exec "$venv/bin/python" -m pytest "${args[@]}"
+export PYTHONPATH="$PWD"    # for the infra package
+config=$PWD/pytest.ini
+root=$PWD
+cd tests
+exec "$root/$venv/bin/python" -m pytest -c "$config" --rootdir="$root" "$@"
