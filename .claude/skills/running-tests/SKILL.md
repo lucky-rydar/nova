@@ -13,11 +13,12 @@ creates accounts. Test paths are relative to `tests/`. Everything generated is i
 - Linux, Python 3.12 with `venv` (the first run installs pytest with pip).
 - unit: `g++` (or `$CXX`); `lua5.1` and `luac5.1`, otherwise docker is used for the Lua tests.
 - clientless and ui: docker with compose v2; ports 3316, 3734, 8095, 7888 free on 127.0.0.1.
-- ui: a 3.3.5a client folder (with `Wow.exe`), an X `DISPLAY`, `Xephyr`, `wine`, `wineserver`, `xdotool`,
+- ui: a 3.3.5a client folder (with `Wow.exe`), `Xvfb` (apt package `xvfb`), `wine`, `wineserver`, `xdotool`,
   ImageMagick `import`.
 
-A Xephyr window (`nova-test-client`) appears on the desktop during UI tests. Tell the user not to move the
-mouse over it or type into it.
+UI tests run without a window, in Xvfb. With `--show-game`, or when Xvfb is not installed, the game is shown
+in a Xephyr window (`nova-test-client`, needs `Xephyr` and an X `DISPLAY`): do not move the mouse over it or
+type into it. Ask before installing anything that is missing.
 
 ## Commands
 
@@ -35,6 +36,7 @@ skipped: that is not a UI pass.
 
 | Option | Effect |
 |---|---|
+| `--show-game` | Watch the UI tests in a window |
 | `--keep-stack` | Leave the server running afterwards (faster reruns, inspection) |
 | `--fresh-db` | `down -v` of the test project first: empty database, slow import |
 
@@ -56,7 +58,7 @@ Run in the background when a build or import is likely.
   xfailed UI test leaves artifacts too. Clientless failures save none.
 - Server: `tests/.run/<project>/logs/Server.log` and `ui-bridge.log`; `build.log` next to `logs/`;
   `docker logs nova-test-worldserver`.
-- Client: `tests/.run/wine.log`, `xephyr.log`, `client/Errors/`.
+- Client: `tests/.run/wine.log`, `xserver.log`, `client/Errors/`.
 
 `<project>` is `nova-test` unless `NOVA_TEST_PROJECT` is set. To use a second stack, set it to another name
 starting with `nova-test`, together with `NOVA_TEST_DB_PORT`, `NOVA_TEST_AUTH_PORT`, `NOVA_TEST_WORLD_PORT`
@@ -72,7 +74,7 @@ and `NOVA_TEST_SOAP_PORT`.
 | `mod-land-plots did not load` | See `Server.log` |
 | `not reached within N s: ...` | A wait timed out: the text names what never happened |
 | `cannot click X: the mouse is over Y` | Something covers the widget, or the mouse was moved |
-| `missing programs for --client`, `DISPLAY is not set` | See Requirements |
+| `missing programs for --client`, `showing the game needs an X display` | See Requirements |
 | `another test run is using the game client` | Wait for it, or find the leftover pytest process |
 | `the game client crashed` / `is not running` | See `client/Errors/`, `wine.log` |
 | `the game client did not answer` | Client hung, on a loading screen, or the test add-on is not loaded |
@@ -88,5 +90,5 @@ docker compose -p $p --project-directory server --env-file tests/.run/$p/env \
   -f server/docker-compose.yml -f tests/.run/$p/override.yml down    # add -v to erase its database
 ```
 
-A killed run's Xephyr and wine are stopped by the next UI run. Never run docker commands against `ac-*`
-containers or `server_*` volumes, and never `pkill` wine or Xephyr: they may be the user's.
+A killed run's X server and wine are stopped by the next UI run. Never run docker commands against `ac-*`
+containers or `server_*` volumes, and never `pkill` wine, Xvfb or Xephyr: they may be the user's.

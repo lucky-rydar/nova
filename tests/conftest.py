@@ -16,6 +16,7 @@ PLOT_PREFIX = "NT-"    # leftovers of an aborted run are recognized by it
 
 def pytest_addoption(parser):
     parser.addoption("--client", metavar="PATH", help="game client folder (3.3.5a); without it ui tests are skipped")
+    parser.addoption("--show-game", action="store_true", help="show the game client in a window while ui tests run")
     parser.addoption("--keep-stack", action="store_true", help="leave the server running after the tests")
     parser.addoption("--fresh-db", action="store_true", help="wipe the test database before starting")
 

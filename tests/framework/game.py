@@ -73,9 +73,9 @@ class Map:
 
 
 class Game:
-    def __init__(self, server, account, character, client_path):
+    def __init__(self, server, account, character, client_path, show=False):
         self.server, self.account, self.name = server, account, character
-        self.client = WowClient(client_path)
+        self.client = WowClient(client_path, show=show)
         self.bridge = Bridge(server, character, self.client.check_alive)
         self.map = Map(self)
 

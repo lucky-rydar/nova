@@ -29,7 +29,8 @@ def save_artifacts(game, name):
 @pytest.fixture(scope="session")
 def game_session(server, pytestconfig):
     account = server.create_account(gm=True)
-    game = Game(server, account, server.create_character(account), Path(pytestconfig.getoption("--client")))
+    game = Game(server, account, server.create_character(account), Path(pytestconfig.getoption("--client")),
+                show=pytestconfig.getoption("--show-game"))
     try:
         try:
             game.start()

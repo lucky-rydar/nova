@@ -1,8 +1,10 @@
-"""The real 3.3.5a client as processes: a private copy of its folder, Xephyr, wine and xdotool.
+"""The real 3.3.5a client as processes: a private copy of its folder, an X server, wine and xdotool.
+
+The X server is Xvfb, which has no window; Xephyr, a window on the desktop, with --show-game or without Xvfb.
 
 All state lives under the given run directory. The source client folder is only read: the copy links
 to its files, while everything the game writes (realmlist, WTF, Cache, Logs, Errors, AddOns) is ours.
-Only processes started here are ever stopped: Xephyr by pid, wine by our own WINEPREFIX.
+Only processes started here are ever stopped: the X server by pid, wine by our own WINEPREFIX.
 """
 import atexit
 import fcntl
@@ -53,13 +55,14 @@ class ClientError(Exception):
 
 
 class WowClient:
-    def __init__(self, source, run_dir=TESTS / ".run"):
+    def __init__(self, source, run_dir=TESTS / ".run", show=False):
+        self.show = show or not shutil.which("Xvfb")
         self.source = Path(source).expanduser().resolve()
         self.run_dir = Path(run_dir)
         self.copy = self.run_dir / "client"
         self.prefix = self.run_dir / "wineprefix"
         self.wine_log = self.run_dir / "wine.log"
-        self.xephyr = self.wine = self.lock = self.env = None
+        self.xserver = self.wine = self.lock = self.env = None
         if not (self.source / "Wow.exe").is_file():
             raise ClientError(f"--client: no Wow.exe in {self.source}")
 
@@ -105,11 +108,13 @@ class WowClient:
     # --- processes ---
 
     def start(self, realm, account):
-        missing = [tool for tool in ("Xephyr", "wine", "wineserver", "xdotool", "import") if not shutil.which(tool)]
+        x_server = "Xephyr" if self.show else "Xvfb"
+        missing = [tool for tool in (x_server, "wine", "wineserver", "xdotool", "import") if not shutil.which(tool)]
         if missing:
             raise ClientError(f"missing programs for --client: {', '.join(missing)}")
-        if not os.environ.get("DISPLAY"):
-            raise ClientError("--client needs an X display (DISPLAY is not set) to host Xephyr")
+        if self.show and not os.environ.get("DISPLAY"):
+            raise ClientError("showing the game needs an X display (DISPLAY is not set) to host Xephyr; "
+                              "install xvfb to run without one")
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.lock = (self.run_dir / "client.lock").open("w")
         try:
@@ -122,26 +127,30 @@ class WowClient:
                         LP_NUM_THREADS="8")  # software rendering would take every core
         self._kill_leftovers()
         atexit.register(self.stop)
-        self._start_xephyr()
+        self._start_x_server()
         self._prepare_copy(realm, account)
         self._prepare_prefix()
         with self.wine_log.open("wb") as log:
             self.wine = subprocess.Popen(["wine", "Wow.exe"], cwd=self.copy, env=self.env, stdout=log,
                                          stderr=log, start_new_session=True)
 
-    def _start_xephyr(self):
+    def _start_x_server(self):
         read, write = os.pipe()
-        with (self.run_dir / "xephyr.log").open("wb") as log:
-            self.xephyr = subprocess.Popen(
-                ["Xephyr", "-displayfd", str(write), "-screen", f"{SIZE[0]}x{SIZE[1]}", "-title", XEPHYR_TITLE,
-                 "-nolisten", "tcp"], pass_fds=(write,), stdout=log, stderr=log, start_new_session=True)
+        if self.show:
+            command = ["Xephyr", "-screen", f"{SIZE[0]}x{SIZE[1]}", "-title", XEPHYR_TITLE]
+        else:    # -fbdir is not needed for itself: it marks the process as ours for _kill_leftovers()
+            command = ["Xvfb", "-screen", "0", f"{SIZE[0]}x{SIZE[1]}x24", "-fbdir", str(self.run_dir)]
+        with (self.run_dir / "xserver.log").open("wb") as log:
+            self.xserver = subprocess.Popen(
+                [*command, "-displayfd", str(write), "-nolisten", "tcp"], pass_fds=(write,), stdout=log,
+                stderr=log, start_new_session=True)
         os.close(write)
         with os.fdopen(read, "r") as pipe:
             ready, _, _ = select.select([pipe], [], [], 20)
             number = pipe.readline().strip() if ready else ""
         if not number:
-            raise ClientError(f"Xephyr did not start, see {self.run_dir / 'xephyr.log'}")
-        (self.run_dir / "xephyr.pid").write_text(str(self.xephyr.pid))
+            raise ClientError(f"the X server did not start, see {self.run_dir / 'xserver.log'}")
+        (self.run_dir / "xserver.pid").write_text(str(self.xserver.pid))
         self.env["DISPLAY"] = f":{number}"
 
     def _kill_wine(self):
@@ -151,10 +160,11 @@ class WowClient:
     def _kill_leftovers(self):
         """What an earlier, killed run left behind."""
         self._kill_wine()
-        pid_file = self.run_dir / "xephyr.pid"
+        pid_file = self.run_dir / "xserver.pid"
         try:
             pid = int(pid_file.read_text())
-            if XEPHYR_TITLE.encode() in Path(f"/proc/{pid}/cmdline").read_bytes():
+            cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            if XEPHYR_TITLE.encode() in cmdline or str(self.run_dir).encode() in cmdline:
                 os.kill(pid, signal.SIGTERM)
         except (OSError, ValueError):
             pass
@@ -164,7 +174,7 @@ class WowClient:
         if self.env is None:
             return
         self._kill_wine()
-        for process in (self.wine, self.xephyr):
+        for process in (self.wine, self.xserver):
             if process and process.poll() is None:
                 process.terminate()
                 try:
@@ -172,7 +182,7 @@ class WowClient:
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(10)
-        (self.run_dir / "xephyr.pid").unlink(missing_ok=True)
+        (self.run_dir / "xserver.pid").unlink(missing_ok=True)
         self.lock.close()
         self.env = None
 
@@ -183,8 +193,8 @@ class WowClient:
             raise ClientError(f"the game client crashed, see {reports[-1]}")
         if self.wine is None or self.wine.poll() is not None:
             raise ClientError(f"the game client is not running (closed or crashed), see {self.wine_log}")
-        if self.xephyr.poll() is not None:
-            raise ClientError(f"Xephyr was closed, see {self.run_dir / 'xephyr.log'}")
+        if self.xserver.poll() is not None:
+            raise ClientError(f"the X server was closed, see {self.run_dir / 'xserver.log'}")
 
     # --- input and output ---
 
