@@ -155,7 +155,8 @@ class WowClient:
 
     def _kill_wine(self):
         if self.prefix.is_dir():
-            subprocess.run(["wineserver", "-k"], env=self.env, capture_output=True, timeout=30)
+            subprocess.run(["wineserver", "-k"], env=self.env, capture_output=True, timeout=30,
+                           start_new_session=True)
 
     def _kill_leftovers(self):
         """What an earlier, killed run left behind."""

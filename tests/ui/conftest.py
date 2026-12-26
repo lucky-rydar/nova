@@ -64,6 +64,8 @@ def pytest_runtest_call(item):
 
     try:
         result = yield
+    except KeyboardInterrupt:    # stopping: no time for screenshots
+        raise
     except BaseException:
         errors = lua_errors()
         item.add_report_section("call", "Lua errors in the client", "\n".join(errors) or "none")

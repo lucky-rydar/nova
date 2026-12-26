@@ -52,7 +52,8 @@ def set_options(text, options):
 
 
 def run(command, **kwargs):
-    result = subprocess.run(command, capture_output=True, text=True, **kwargs)
+    # Its own session, so that Ctrl+C in the terminal does not kill the commands of the cleanup.
+    result = subprocess.run(command, capture_output=True, text=True, start_new_session=True, **kwargs)
     if result.returncode:
         output = (result.stderr or result.stdout or "").strip()[-3000:]
         raise StackError(f"{' '.join(map(str, command))}\nfailed with code {result.returncode}:\n{output}")

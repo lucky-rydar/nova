@@ -81,8 +81,8 @@ and `NOVA_TEST_SOAP_PORT`.
 
 ## Cleaning up
 
-The server is stopped after a run (the database volume stays), except with `--keep-stack` or when startup
-itself failed. From the repo root, for your own project only:
+The server is stopped after a run (the database volume stays), except with `--keep-stack`. Ctrl+C stops a
+run and cleans up the same way; it takes a few seconds. From the repo root, for your own project only:
 
 ```sh
 p=nova-test

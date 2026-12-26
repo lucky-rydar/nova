@@ -2,6 +2,7 @@
 import itertools
 import os
 import secrets
+import signal
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,16 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
+    # Ctrl+C stops the run through the fixtures' teardown. Pressing it again must not cut that cleanup short.
+    # pytest is not capturing yet, so the message can go to a copy of the terminal's stderr.
+    terminal = os.dup(2)
+
+    def interrupt(number, frame):
+        signal.signal(signal.SIGINT, lambda *_: os.write(terminal, b"\nstill cleaning up, please wait\n"))
+        os.write(terminal, b"\nstopping: closing the game and the test server, please wait\n")
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGINT, interrupt)
     client = config.getoption("--client")
     if client:
         config.option.client = str((Path(os.environ.get("NOVA_TEST_CWD", ".")) / client).expanduser().resolve())
@@ -46,13 +57,15 @@ def server(request):
             reporter.write_line(f"\n[stack] {message}")
 
     server = Server(log)
-    server.start(fresh=request.config.getoption("--fresh-db"))
-    for row in server.query("characters", f"SELECT id FROM mod_land_plot WHERE name LIKE '{PLOT_PREFIX}%'"):
-        server.console(f"plot delete {row[0]} force")
-    yield server
-    server.delete_accounts()
-    if not request.config.getoption("--keep-stack"):
-        server.stop()
+    try:    # an interrupted start has to be cleaned up too
+        server.start(fresh=request.config.getoption("--fresh-db"))
+        for row in server.query("characters", f"SELECT id FROM mod_land_plot WHERE name LIKE '{PLOT_PREFIX}%'"):
+            server.console(f"plot delete {row[0]} force")
+        yield server
+        server.delete_accounts()
+    finally:
+        if not request.config.getoption("--keep-stack"):
+            server.stop()
 
 
 @pytest.fixture
