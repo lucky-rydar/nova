@@ -1,10 +1,8 @@
 """Buying land at the Land Registry clerk.
 
 - test_buy_plot_at_clerk: the clerk's window sells a plot for money and says so.
-- test_sold_plot_is_shown_as_owned: after the purchase the plot's row reads "Yours" (known bug).
+- test_sold_plot_is_shown_as_owned: after the purchase the plot's row reads "Yours".
 """
-import pytest
-
 from framework.wait import until
 
 CLERK = "Land Registry Clerk"
@@ -45,8 +43,6 @@ def test_buy_plot_at_clerk(game, server, make_plot):
     until(lambda: f"You now own {plot.name}" in registry.texts(), message="the window to confirm the purchase")
 
 
-# Registry.lua redraws its list when the window opens, but not on PLOTS_CHANGED. Remove the mark once fixed.
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="bug: the registry list is not redrawn after buying")
 def test_sold_plot_is_shown_as_owned(game, make_plot):
     plot = make_plot()
 

@@ -249,6 +249,8 @@ function Nova:ShowPlots()
 end
 
 ---------------------------------------------------------------------------------------------------
+Nova:OnEvent("PLOTS_CHANGED", RedrawRegistry)
+
 Nova:On("OPEN", function(args)
     if args[1] == "registry" then
         ShowList(true)
