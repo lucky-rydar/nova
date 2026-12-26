@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Minimal headless WoW 3.3.5a (12340) client for smoke-testing a local AzerothCore server.
 
+The wire layer of infra.player, also usable by hand: python3 tests/infra/protocol.py --help.
 Protocol details mirror this AzerothCore tree: AuthSession.cpp, SRP6.cpp, WorldSocket.cpp,
 AuthCrypt.cpp, GossipDef.cpp, QueryHandler.cpp. Standard library only.
 """
@@ -162,6 +163,7 @@ class WowClient:
         self.position = None        # (map, x, y, z, o)
         self.gossip = None          # last parsed SMSG_GOSSIP_MESSAGE
         self.in_world = False
+        self.guid = 0               # of the character in the world
         self.start = time.monotonic()
         self.last_ping, self.ping_seq = self.start, 0
 
@@ -368,7 +370,7 @@ class WowClient:
         if code != CHAR_CREATE_SUCCESS:
             raise ClientError(f"character creation failed, code 0x{code:02x}")
 
-    def enter_world(self, name=None):
+    def enter_world(self, name=None, settle=3.0):
         """Log in the named character (or the first one), creating a warrior if needed."""
         chars = self.characters()
         wanted = [c for c in chars if not name or c["name"].lower() == name.lower()]
@@ -383,8 +385,8 @@ class WowClient:
         if opcode == SMSG_CHARACTER_LOGIN_FAILED:
             raise ClientError(f"character login failed, code 0x{data[0]:02x}")
         self.position = Reader(data).get("I4f")
-        self.in_world = True
-        self.pump(3.0)  # initial object updates and MOTD
+        self.in_world, self.guid = True, wanted[0]["guid"]
+        self.pump(settle)  # initial object updates and MOTD
         return wanted[0]["name"]
 
     def connect(self, char=None):

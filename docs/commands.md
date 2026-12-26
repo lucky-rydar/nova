@@ -10,6 +10,7 @@
 | `docker compose stop` | Stop, keeping the data |
 | `docker compose down -v` | Stop and **erase the database** and client data |
 | `modules/mod-land-plots/tests/run.sh` | Tests that need no server |
+| `../tests/run.sh` | All tests, on a separate test server (`--client PATH` adds the UI tests) |
 | `docker attach ac-worldserver` | Server console; leave with `Ctrl+P`, `Ctrl+Q` |
 
 ## Server console (first setup)

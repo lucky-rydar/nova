@@ -90,8 +90,9 @@ trusts their content. The wire format is in `src/NovaProtocol.h`, the operations
 
 ```sh
 tests/run.sh                                  # protocol, geometry, plot rules and marker layout
-python3 tools/smoke_client.py --selftest      # protocol math of the test client
+python3 ../../../tests/infra/protocol.py --selftest   # protocol math of the test client
 ```
 
-`tools/smoke_client.py` is a headless 3.3.5a client for checking a local server
-(login, chat commands, quest POI, gossip). See `--help`.
+`tests/infra/protocol.py` of the repository root is a headless 3.3.5a client for checking a
+local server (login, chat commands, quest POI, gossip). See `--help`. Tests against a live server
+are run by `tests/run.sh` of the repository root.
