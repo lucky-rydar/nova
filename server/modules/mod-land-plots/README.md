@@ -10,7 +10,7 @@ world map, buy them for gold and trade the deed.
 
 ## Build and install (Docker)
 
-The module lives in `azerothcore-wotlk/modules/mod-land-plots`. From the core folder:
+The module lives in `server/modules/mod-land-plots`. From the `server/` folder:
 
 ```sh
 docker compose up -d --build
